@@ -205,16 +205,6 @@ Manual test in Discord:
 
 ---
 
-## Notes and Limitations
-
-- Submission storage is in-memory for now; restarts clear pending review context.
-- For production, consider:
-  - Database-backed persistence for submissions and decisions
-  - Structured JSON logging
-  - Error reporting and retry policies
-
----
-
 ## Change Tracking
 
 All project changes should be appended to `CHANGELOG.md` in date order.
