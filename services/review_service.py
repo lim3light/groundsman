@@ -1,0 +1,351 @@
+"""
+ReviewService — post-submission review pipeline.
+
+Responsibilities:
+  - Create private mod-review thread
+  - Post LLM analysis embed
+  - Finalize a decision (accept/reject):
+      role assignment + log + welcome + thread archive
+      All side effects run concurrently via asyncio.gather so a
+      slow welcome message doesn't block role assignment.
+"""
+
+import asyncio
+from datetime import datetime
+
+import discord
+
+from db.guild_config_repo import GuildConfigRepository
+from db.models import (
+    GuildConfig,
+    LLMAnalysis,
+    ReviewMethod,
+    Verification,
+    VerificationStatus,
+    VerificationType,
+)
+from db.verification_repo import VerificationRepository
+from utils.logger import get_logger
+
+log = get_logger(__name__)
+
+
+# ─── Embed builders ──────────────────────────────────────────────────────────
+
+def _submission_embed(verification: Verification) -> discord.Embed:
+    colour = (
+        discord.Colour.blue()
+        if verification.verification_type == VerificationType.FAN
+        else discord.Colour.teal()
+    )
+    embed = discord.Embed(
+        title=f"New {verification.verification_type.value.capitalize()} Verification",
+        colour=colour,
+        timestamp=verification.created_at,
+    )
+    embed.set_author(name=verification.username)
+    embed.add_field(name="User ID", value=f"`{verification.user_id}`", inline=True)
+    embed.add_field(
+        name="Type",
+        value=verification.verification_type.value.capitalize(),
+        inline=True,
+    )
+    for i, qa in enumerate(verification.answers, start=1):
+        embed.add_field(
+            name=f"Q{i}: {qa.question}",
+            value=f"{qa.answer}\n*({qa.word_count} words)*",
+            inline=False,
+        )
+    embed.set_footer(text="Use the controls below to review this submission.")
+    return embed
+
+
+def _llm_result_embed(analysis: LLMAnalysis) -> discord.Embed:
+    colour = (
+        discord.Colour.green()
+        if analysis.recommendation == "accept"
+        else discord.Colour.red()
+    )
+    embed = discord.Embed(
+        title=f"AI Analysis — {analysis.recommendation.upper()}",
+        colour=colour,
+    )
+    embed.add_field(
+        name="Confidence", value=f"{analysis.confidence * 100:.0f}%", inline=True
+    )
+    if analysis.suggested_role:
+        embed.add_field(
+            name="Suggested Role",
+            value=analysis.suggested_role.capitalize(),
+            inline=True,
+        )
+    embed.add_field(
+        name="Reasoning", value=analysis.reasoning[:1024], inline=False
+    )
+    if analysis.red_flags:
+        embed.add_field(
+            name="⚠️ Red Flags",
+            value="\n".join(f"• {f}" for f in analysis.red_flags),
+            inline=False,
+        )
+    embed.set_footer(text="AI recommendation only — a mod must confirm below.")
+    return embed
+
+
+def _log_embed(
+    verification: Verification,
+    status: VerificationStatus,
+    reviewed_by: discord.Member,
+    method: ReviewMethod,
+) -> discord.Embed:
+    accepted = status == VerificationStatus.ACCEPTED
+    colour = discord.Colour.green() if accepted else discord.Colour.red()
+    label = "✅ Accepted" if accepted else "❌ Rejected"
+
+    embed = discord.Embed(
+        title=f"Verification {label}",
+        colour=colour,
+        timestamp=datetime.utcnow(),
+    )
+    embed.add_field(
+        name="User",
+        value=f"<@{verification.user_id}> (`{verification.username}`)",
+        inline=True,
+    )
+    embed.add_field(
+        name="Type",
+        value=verification.verification_type.value.capitalize(),
+        inline=True,
+    )
+    embed.add_field(name="Reviewed By", value=f"<@{reviewed_by.id}>", inline=True)
+    embed.add_field(name="Method", value=method.value.upper(), inline=True)
+
+    if verification.llm_analysis:
+        ai = verification.llm_analysis
+        embed.add_field(
+            name="AI Summary",
+            value=(
+                f"Recommendation: **{ai.recommendation}** "
+                f"({ai.confidence * 100:.0f}% confidence)\n"
+                f"{ai.reasoning[:200]}"
+            ),
+            inline=False,
+        )
+    embed.set_footer(text=f"User ID: {verification.user_id}")
+    return embed
+
+
+def _welcome_embed(
+    member: discord.Member, verification_type: VerificationType
+) -> discord.Embed:
+    v_label = "RM Fan" if verification_type == VerificationType.FAN else "Visitor"
+    embed = discord.Embed(
+        title="Welcome! 🎉",
+        description=(
+            f"Please welcome {member.mention} to the server "
+            f"as a verified **{v_label}**!\n\n"
+            "Check out the channels and feel free to introduce yourself."
+        ),
+        colour=discord.Colour.gold(),
+        timestamp=datetime.utcnow(),
+    )
+    embed.set_thumbnail(url=member.display_avatar.url)
+    return embed
+
+
+# ─── Service ─────────────────────────────────────────────────────────────────
+
+class ReviewService:
+    def __init__(
+        self,
+        verification_repo: VerificationRepository,
+        guild_config_repo: GuildConfigRepository,
+    ) -> None:
+        self._verifications = verification_repo
+        self._configs = guild_config_repo
+
+    # ── Thread creation ───────────────────────────────────────────────────
+
+    async def create_review_thread(
+        self,
+        guild: discord.Guild,
+        verification: Verification,
+        config: GuildConfig,
+        review_view: discord.ui.View,
+    ) -> discord.Thread | None:
+        if not config.mod_review_channel_id:
+            log.error("mod_review_channel_id not configured for guild=%s", guild.id)
+            return None
+
+        channel = guild.get_channel(int(config.mod_review_channel_id))
+        if not isinstance(channel, discord.TextChannel):
+            log.error(
+                "mod_review_channel is not a TextChannel: %s",
+                config.mod_review_channel_id,
+            )
+            return None
+
+        thread_name = (
+            f"verify-{verification.username[:40]}-{verification.user_id[-4:]}"
+        )
+
+        try:
+            thread = await channel.create_thread(
+                name=thread_name,
+                type=discord.ChannelType.private_thread,
+                auto_archive_duration=10080,  # 7 days
+            )
+        except discord.HTTPException as exc:
+            log.error("Failed to create review thread: %s", exc)
+            return None
+
+        embed = _submission_embed(verification)
+        await thread.send(embed=embed, view=review_view)
+
+        await self._verifications.set_thread_id(
+            verification.user_id, verification.guild_id, str(thread.id)
+        )
+        log.info(
+            "Review thread created: thread=%s user=%s", thread.id, verification.user_id
+        )
+        return thread
+
+    # ── LLM result posting ────────────────────────────────────────────────
+
+    async def post_llm_result(
+        self,
+        thread: discord.Thread,
+        analysis: LLMAnalysis,
+        confirm_view: discord.ui.View,
+    ) -> None:
+        embed = _llm_result_embed(analysis)
+        await thread.send(embed=embed, view=confirm_view)
+
+    # ── Finalization ──────────────────────────────────────────────────────
+
+    async def finalize(
+        self,
+        guild: discord.Guild,
+        thread: discord.Thread,
+        verification: Verification,
+        status: VerificationStatus,
+        reviewed_by: discord.Member,
+        method: ReviewMethod,
+        config: GuildConfig,
+    ) -> None:
+        """
+        Apply a decision. Side effects run concurrently — a failure in one
+        (e.g. welcome message) does not block the others.
+        """
+        # 1. Resolve in DB first
+        updated = await self._verifications.resolve(
+            thread_id=str(thread.id),
+            status=status,
+            reviewed_by=str(reviewed_by.id),
+            reviewed_by_username=str(reviewed_by),
+            method=method,
+        )
+        if updated:
+            verification = updated  # use DB-confirmed version
+
+        # 2. Fetch member (may have left the server)
+        member: discord.Member | None = guild.get_member(int(verification.user_id))
+        if member is None:
+            try:
+                member = await guild.fetch_member(int(verification.user_id))
+            except discord.HTTPException:
+                log.warning(
+                    "Member %s not found — likely left the server.", verification.user_id
+                )
+
+        # 3. Run all side effects concurrently
+        results = await asyncio.gather(
+            self._assign_role(guild, member, status, verification.verification_type, config),
+            self._post_log(guild, verification, status, reviewed_by, method, config),
+            self._post_welcome(guild, member, verification.verification_type, status, config),
+            self._archive_thread(thread),
+            return_exceptions=True,
+        )
+
+        # Log any individual failures without re-raising
+        labels = ["role_assign", "log_post", "welcome_post", "thread_archive"]
+        for label, result in zip(labels, results):
+            if isinstance(result, Exception):
+                log.error("finalize() side-effect '%s' failed: %s", label, result)
+
+        log.info(
+            "Verification finalized: user=%s status=%s method=%s by=%s",
+            verification.user_id,
+            status.value,
+            method.value,
+            reviewed_by,
+        )
+
+    # ── Side effect helpers ───────────────────────────────────────────────
+
+    async def _assign_role(
+        self,
+        guild: discord.Guild,
+        member: discord.Member | None,
+        status: VerificationStatus,
+        verification_type: VerificationType,
+        config: GuildConfig,
+    ) -> None:
+        if member is None:
+            return
+
+        role_id: str | None = (
+            (config.fan_role_id if verification_type == VerificationType.FAN else config.visitor_role_id)
+            if status == VerificationStatus.ACCEPTED
+            else config.rejected_role_id
+        )
+
+        if not role_id:
+            log.warning(
+                "No role configured for status=%s type=%s", status.value, verification_type.value
+            )
+            return
+
+        role = guild.get_role(int(role_id))
+        if role is None:
+            log.error("Role %s not found in guild %s", role_id, guild.id)
+            return
+
+        await member.add_roles(role, reason=f"Verification {status.value}")
+        log.info("Role '%s' assigned to member %s", role.name, member.id)
+
+    async def _post_log(
+        self,
+        guild: discord.Guild,
+        verification: Verification,
+        status: VerificationStatus,
+        reviewed_by: discord.Member,
+        method: ReviewMethod,
+        config: GuildConfig,
+    ) -> None:
+        if not config.log_channel_id:
+            return
+        channel = guild.get_channel(int(config.log_channel_id))
+        if not isinstance(channel, discord.TextChannel):
+            return
+        await channel.send(embed=_log_embed(verification, status, reviewed_by, method))
+
+    async def _post_welcome(
+        self,
+        guild: discord.Guild,
+        member: discord.Member | None,
+        verification_type: VerificationType,
+        status: VerificationStatus,
+        config: GuildConfig,
+    ) -> None:
+        if status != VerificationStatus.ACCEPTED or member is None:
+            return
+        if not config.welcome_channel_id:
+            return
+        channel = guild.get_channel(int(config.welcome_channel_id))
+        if not isinstance(channel, discord.TextChannel):
+            return
+        await channel.send(embed=_welcome_embed(member, verification_type))
+
+    async def _archive_thread(self, thread: discord.Thread) -> None:
+        await thread.edit(archived=True, locked=True)

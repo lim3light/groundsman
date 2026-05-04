@@ -1,0 +1,72 @@
+from datetime import datetime
+from enum import Enum
+from typing import Optional
+
+from pydantic import BaseModel, Field
+
+
+class VerificationType(str, Enum):
+    VISITOR = "visitor"
+    FAN = "fan"
+
+
+class VerificationStatus(str, Enum):
+    PENDING = "pending"
+    ACCEPTED = "accepted"
+    REJECTED = "rejected"
+    EXPIRED = "expired"
+
+
+class ReviewMethod(str, Enum):
+    MANUAL = "manual"
+    LLM = "llm"
+
+
+class QuestionAnswer(BaseModel):
+    question: str
+    answer: str
+    word_count: int
+
+
+class LLMAnalysis(BaseModel):
+    recommendation: str          # "accept" | "reject"
+    confidence: float             # 0.0 – 1.0
+    reasoning: str
+    suggested_role: Optional[str] = None   # "visitor" | "fan" | null
+    red_flags: list[str] = Field(default_factory=list)
+    raw_response: str = ""        # stored for audit
+
+
+class Verification(BaseModel):
+    user_id: str
+    guild_id: str
+    username: str
+    verification_type: VerificationType
+    answers: list[QuestionAnswer]
+    status: VerificationStatus = VerificationStatus.PENDING
+    thread_id: Optional[str] = None
+    reviewed_by: Optional[str] = None
+    reviewed_by_username: Optional[str] = None
+    reviewed_at: Optional[datetime] = None
+    review_method: Optional[ReviewMethod] = None
+    llm_analysis: Optional[LLMAnalysis] = None
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class GuildConfig(BaseModel):
+    guild_id: str
+    visitor_questions: list[str] = Field(default_factory=list)
+    fan_questions: list[str] = Field(default_factory=list)
+    visitor_role_id: Optional[str] = None
+    fan_role_id: Optional[str] = None
+    rejected_role_id: Optional[str] = None
+    verification_channel_id: Optional[str] = None
+    mod_review_channel_id: Optional[str] = None
+    log_channel_id: Optional[str] = None
+    welcome_channel_id: Optional[str] = None
+    verification_message_id: Optional[str] = None
+    word_min: int = 5
+    word_max: int = 60
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)

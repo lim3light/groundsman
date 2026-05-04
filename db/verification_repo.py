@@ -1,0 +1,117 @@
+from datetime import datetime
+from typing import Optional
+
+from motor.motor_asyncio import AsyncIOMotorDatabase
+
+from db.models import (
+    LLMAnalysis,
+    ReviewMethod,
+    Verification,
+    VerificationStatus,
+)
+from utils.logger import get_logger
+
+log = get_logger(__name__)
+
+
+class VerificationRepository:
+    def __init__(self, db: AsyncIOMotorDatabase) -> None:
+        self._col = db.verifications
+
+    async def create(self, verification: Verification) -> str:
+        """Insert a new verification document. Returns inserted_id as str."""
+        payload = verification.model_dump()
+        result = await self._col.insert_one(payload)
+        log.info(
+            "Verification created: user=%s guild=%s type=%s",
+            verification.user_id,
+            verification.guild_id,
+            verification.verification_type,
+        )
+        return str(result.inserted_id)
+
+    async def get_pending(
+        self, user_id: str, guild_id: str
+    ) -> Optional[Verification]:
+        """Returns an existing pending verification for this user, if any."""
+        doc = await self._col.find_one(
+            {
+                "user_id": user_id,
+                "guild_id": guild_id,
+                "status": VerificationStatus.PENDING.value,
+            }
+        )
+        if doc is None:
+            return None
+        doc.pop("_id", None)
+        return Verification(**doc)
+
+    async def get_by_thread(self, thread_id: str) -> Optional[Verification]:
+        """Fetch a verification by its review thread ID."""
+        doc = await self._col.find_one({"thread_id": thread_id})
+        if doc is None:
+            return None
+        doc.pop("_id", None)
+        return Verification(**doc)
+
+    async def set_thread_id(self, user_id: str, guild_id: str, thread_id: str) -> None:
+        await self._col.update_one(
+            {
+                "user_id": user_id,
+                "guild_id": guild_id,
+                "status": VerificationStatus.PENDING.value,
+            },
+            {"$set": {"thread_id": thread_id, "updated_at": datetime.utcnow()}},
+        )
+
+    async def set_llm_analysis(
+        self, thread_id: str, analysis: LLMAnalysis
+    ) -> None:
+        await self._col.update_one(
+            {"thread_id": thread_id},
+            {
+                "$set": {
+                    "llm_analysis": analysis.model_dump(),
+                    "updated_at": datetime.utcnow(),
+                }
+            },
+        )
+
+    async def resolve(
+        self,
+        thread_id: str,
+        status: VerificationStatus,
+        reviewed_by: str,
+        reviewed_by_username: str,
+        method: ReviewMethod,
+    ) -> Optional[Verification]:
+        """
+        Mark a verification as accepted/rejected.
+        Returns the updated verification document.
+        """
+        now = datetime.utcnow()
+        result = await self._col.find_one_and_update(
+            {"thread_id": thread_id},
+            {
+                "$set": {
+                    "status": status.value,
+                    "reviewed_by": reviewed_by,
+                    "reviewed_by_username": reviewed_by_username,
+                    "review_method": method.value,
+                    "reviewed_at": now,
+                    "updated_at": now,
+                }
+            },
+            return_document=True,
+        )
+        if result is None:
+            return None
+        result.pop("_id", None)
+        log.info(
+            "Verification resolved: thread=%s status=%s by=%s method=%s",
+            thread_id,
+            status.value,
+            reviewed_by_username,
+            method.value,
+        )
+        return Verification(**result)

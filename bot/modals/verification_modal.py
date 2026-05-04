@@ -1,0 +1,142 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Callable, Awaitable
+
+import discord
+from discord.ui import Modal, TextInput
+
+from db.models import GuildConfig, VerificationType
+from utils.logger import get_logger
+
+if TYPE_CHECKING:
+    from services.verification_service import VerificationService
+    from services.review_service import ReviewService
+    from db.models import Verification
+
+log = get_logger(__name__)
+
+
+def _make_text_input(question: str, index: int) -> TextInput:
+    label = f"Q{index}: {question}"
+    if len(label) > 45:
+        label = label[:42] + "..."
+    return TextInput(
+        label=label,
+        placeholder="Min 5 words, max 60 words",
+        style=discord.TextStyle.paragraph,
+        required=True,
+        min_length=10,
+        max_length=400,
+        custom_id=f"answer_{index}",
+    )
+
+
+class VerificationModal(Modal):
+    """
+    Dynamically constructed modal for visitor or fan verification.
+    Questions are loaded from GuildConfig at the time the button is clicked.
+
+    review_view_factory is an ASYNC callable:
+        async (verification: Verification, guild_id: str) -> discord.ui.View
+    """
+
+    def __init__(
+        self,
+        verification_type: VerificationType,
+        questions: list[str],
+        config: GuildConfig,
+        verification_service: VerificationService,
+        review_service: ReviewService,
+        review_view_factory: Callable[[Verification, str], Awaitable[discord.ui.View]],
+    ) -> None:
+        label = (
+            "Visitor Verification"
+            if verification_type == VerificationType.VISITOR
+            else "RM Fan Verification"
+        )
+        super().__init__(title=label, timeout=300)
+
+        self._verification_type = verification_type
+        self._questions = questions
+        self._config = config
+        self._verification_service = verification_service
+        self._review_service = review_service
+        self._review_view_factory = review_view_factory
+
+        self._inputs: list[TextInput] = []
+        for i, question in enumerate(questions[:5], start=1):
+            inp = _make_text_input(question, i)
+            self.add_item(inp)
+            self._inputs.append(inp)
+
+    async def on_submit(self, interaction: discord.Interaction) -> None:
+        await interaction.response.defer(ephemeral=True, thinking=True)
+
+        guild = interaction.guild
+        user = interaction.user
+
+        if guild is None or not isinstance(user, discord.Member):
+            await interaction.followup.send(
+                "This action must be performed inside a server.", ephemeral=True
+            )
+            return
+
+        raw_answers = [inp.value for inp in self._inputs]
+
+        success, error_msg, verification = await self._verification_service.submit(
+            guild=guild,
+            user=user,
+            verification_type=self._verification_type,
+            raw_answers=raw_answers,
+            config=self._config,
+        )
+
+        if not success:
+            await interaction.followup.send(
+                f"**Your answers did not meet the requirements:**\n{error_msg}\n\n"
+                "Please click the verify button again to resubmit.",
+                ephemeral=True,
+            )
+            return
+
+        # Async factory — fetches guild config and builds a proper ReviewView
+        review_view = await self._review_view_factory(verification, str(guild.id))
+
+        thread = await self._review_service.create_review_thread(
+            guild=guild,
+            verification=verification,
+            config=self._config,
+            review_view=review_view,
+        )
+
+        if thread is None:
+            await interaction.followup.send(
+                "Your answers were received but we could not open a review thread. "
+                "Please contact a moderator directly.",
+                ephemeral=True,
+            )
+            return
+
+        await interaction.followup.send(
+            "Your verification has been submitted and is under review. "
+            "A moderator will process it shortly — thank you!",
+            ephemeral=True,
+        )
+        log.info(
+            "Modal submitted: user=%s thread=%s type=%s",
+            user.id,
+            thread.id,
+            self._verification_type.value,
+        )
+
+    async def on_error(
+        self, interaction: discord.Interaction, error: Exception
+    ) -> None:
+        log.error(
+            "Modal error for user=%s: %s", interaction.user.id, error, exc_info=True
+        )
+        msg = "Something went wrong while submitting. Please try again."
+        if interaction.response.is_done():
+            await interaction.followup.send(msg, ephemeral=True)
+        else:
+            await interaction.response.send_message(msg, ephemeral=True)
