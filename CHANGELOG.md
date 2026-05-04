@@ -1,13 +1,45 @@
 # Changelog
 
 All notable changes to the Verification Bot will be documented here.
-Format: `[version] YYYY-MM-DD — description`
+
+**Format:** `[version] YYYY-MM-DD` for releases; **`[Unreleased]`** holds day-to-day fixes and known issues until the next tag.
 
 ---
 
-## [0.1.0] 2025-04-30 — Initial Implementation
+## [Unreleased]
+
+Use this section for every merge or local change worth remembering; roll entries into a versioned block when you tag a release.
+
+### Fixed — 2026-05-05
+
+- **Settings / `.env`:** `DISCORD_TOKEN` can be read from `DISCORD_TOKEN`, `DISCORD_BOT_TOKEN`, or `discord_bot_token` (fixes Pydantic `ValidationError` when the token used a legacy key name). `OPENROUTER_API_KEY` also accepts `openrouter_api_key`.
+- **Settings:** `model_config` with `extra="ignore"` so unrelated `.env` keys do not fail validation.
+- **Python 3.8–3.9:** Replaced PEP 604 union types (`X | None`) with `Optional[...]` in `config`, `db/mongo_client`, and `services/review_service` (avoids `TypeError: unsupported operand type(s) for |`).
+- **Python 3.8:** Pydantic v2 re-evaluates model field annotations (`eval_type_lenient`), so `list[str]` / `tuple[...]` still crash under 3.8 even with `from __future__ import annotations`. Replaced those with `typing.List` / `typing.Tuple` in `db/models.py`, `config.py`, `utils/validators.py`, `services/verification_service.py`, `ai/openrouter_client.py`, and `bot/modals/verification_modal.py`.
+- **`config.py`:** `from __future__ import annotations` for forward-safe module-level annotations on older interpreters.
+- **Bot startup / setup:** Added `VerificationBot.make_verification_view()` and reused it in `setup_hook` so `/setup_verification` no longer hits a missing method.
+- **Verification modal:** Review view factory is synchronous and receives `GuildConfig` (not `await` on a `View`, not a guild-id string), matching `VerificationView._make_review_view`.
+
+### Documentation
+
+- **`readme_claude.txt`:** Codebase orientation and correctness notes for contributors.
+
+### Ops / environment
+
+- **`ModuleNotFoundError: httpx`:** Run `pip install -r requirements.txt` in the same environment you use for `python main.py`.
+- **`ImportError: cannot import name '_QUERY_OPTIONS' from 'pymongo.cursor'`:** Conda/pip often installs PyMongo ≥4.9 while `motor==3.3.2` expects older internals. `requirements.txt` now pins `motor>=3.6,<4` and `pymongo>=4.9,<5`; reinstall deps (`pip install -r requirements.txt` or `pip install --upgrade 'motor>=3.6' 'pymongo>=4.9,<5'`).
+
+### Known issues (not yet fixed)
+
+- **Manual review:** “Accept as Visitor” vs “Accept as RM Fan” does not update `verification.verification_type` before role assignment; roles follow the path the user originally chose.
+- **README vs code:** `/configure questions` is described in the main README but not implemented in the setup cog (questions default from `GuildConfigRepository` / `config.py`).
+
+---
+
+## [0.1.0] 2025-04-30 — Initial implementation
 
 ### Added
+
 - Persistent verification channel message with Visitor and Fan buttons
 - Discord modal popups (5 questions per path, different sets)
 - Word count validation per answer (min 5, max 60 words)
@@ -20,11 +52,12 @@ Format: `[version] YYYY-MM-DD — description`
 - Log channel embed on every decision
 - Welcome message in welcome channel on acceptance
 - Duplicate submission prevention (pending check before modal)
-- Admin slash commands: /setup_verification, /configure
+- Admin slash commands: `/setup_verification`, `/configure`
 - Guild config stored per-server in MongoDB (no hardcoded IDs)
 - Structured logging (JSON format, file + stdout)
 
 ### Architecture
+
 - Clean separation: Discord layer → Services → AI → DB
 - Persistent views survive bot restarts
 - All LLM outputs validated against schema; fallback to manual on failure
@@ -34,8 +67,9 @@ Format: `[version] YYYY-MM-DD — description`
 ## Planned — v0.2.0
 
 - Mutual server check for fan verification (Discord OAuth2 flow)
-- Question configurator via modal UI (/configure questions)
-- Verification statistics dashboard (/stats)
+- Question configurator via modal UI (`/configure questions`)
+- Verification statistics dashboard (`/stats`)
 - Auto-expiry of pending verifications (TTL index + scheduler)
 - Rate limiting per user (prevent spam submissions)
 - Webhook notifications to external systems on decisions
+- Align manual mod decisions with role assignment (visitor vs fan override)

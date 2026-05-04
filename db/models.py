@@ -1,6 +1,6 @@
 from datetime import datetime
 from enum import Enum
-from typing import Optional
+from typing import List, Optional
 
 from pydantic import BaseModel, Field
 
@@ -33,7 +33,7 @@ class LLMAnalysis(BaseModel):
     confidence: float             # 0.0 – 1.0
     reasoning: str
     suggested_role: Optional[str] = None   # "visitor" | "fan" | null
-    red_flags: list[str] = Field(default_factory=list)
+    red_flags: List[str] = Field(default_factory=list)
     raw_response: str = ""        # stored for audit
 
 
@@ -42,7 +42,7 @@ class Verification(BaseModel):
     guild_id: str
     username: str
     verification_type: VerificationType
-    answers: list[QuestionAnswer]
+    answers: List[QuestionAnswer]
     status: VerificationStatus = VerificationStatus.PENDING
     thread_id: Optional[str] = None
     reviewed_by: Optional[str] = None
@@ -56,8 +56,8 @@ class Verification(BaseModel):
 
 class GuildConfig(BaseModel):
     guild_id: str
-    visitor_questions: list[str] = Field(default_factory=list)
-    fan_questions: list[str] = Field(default_factory=list)
+    visitor_questions: List[str] = Field(default_factory=list)
+    fan_questions: List[str] = Field(default_factory=list)
     visitor_role_id: Optional[str] = None
     fan_role_id: Optional[str] = None
     rejected_role_id: Optional[str] = None

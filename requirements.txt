@@ -1,5 +1,7 @@
 discord.py==2.3.2
-motor==3.3.2
+# Motor <3.6 breaks on PyMongo 4.9+ (ImportError: _QUERY_OPTIONS from pymongo.cursor)
+motor>=3.6.0,<4
+pymongo>=4.9,<5
 pydantic==2.5.3
 pydantic-settings==2.1.0
 httpx==0.26.0

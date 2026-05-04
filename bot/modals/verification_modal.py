@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Callable, Awaitable
+from typing import TYPE_CHECKING, Callable, List
 
 import discord
 from discord.ui import Modal, TextInput
@@ -36,18 +36,18 @@ class VerificationModal(Modal):
     Dynamically constructed modal for visitor or fan verification.
     Questions are loaded from GuildConfig at the time the button is clicked.
 
-    review_view_factory is an ASYNC callable:
-        async (verification: Verification, guild_id: str) -> discord.ui.View
+    review_view_factory builds the mod-thread controls (sync):
+        (verification: Verification, config: GuildConfig) -> discord.ui.View
     """
 
     def __init__(
         self,
         verification_type: VerificationType,
-        questions: list[str],
+        questions: List[str],
         config: GuildConfig,
         verification_service: VerificationService,
         review_service: ReviewService,
-        review_view_factory: Callable[[Verification, str], Awaitable[discord.ui.View]],
+        review_view_factory: Callable[[Verification, GuildConfig], discord.ui.View],
     ) -> None:
         label = (
             "Visitor Verification"
@@ -63,7 +63,7 @@ class VerificationModal(Modal):
         self._review_service = review_service
         self._review_view_factory = review_view_factory
 
-        self._inputs: list[TextInput] = []
+        self._inputs: List[TextInput] = []
         for i, question in enumerate(questions[:5], start=1):
             inp = _make_text_input(question, i)
             self.add_item(inp)
@@ -99,8 +99,7 @@ class VerificationModal(Modal):
             )
             return
 
-        # Async factory — fetches guild config and builds a proper ReviewView
-        review_view = await self._review_view_factory(verification, str(guild.id))
+        review_view = self._review_view_factory(verification, self._config)
 
         thread = await self._review_service.create_review_thread(
             guild=guild,

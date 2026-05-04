@@ -43,6 +43,18 @@ class VerificationBot(commands.Bot):
         self.review_service: ReviewService
         self.openrouter_client: OpenRouterClient
 
+    def make_verification_view(self) -> discord.ui.View:
+        """Build a VerificationView with live deps (e.g. for /setup_verification)."""
+        from bot.views.verification_view import VerificationView
+
+        return VerificationView(
+            guild_config_repo=self.guild_config_repo,
+            verification_repo=self.verification_repo,
+            verification_service=self.verification_service,
+            review_service=self.review_service,
+            openrouter_client=self.openrouter_client,
+        )
+
     async def setup_hook(self) -> None:
         """Async initialisation — called once before gateway connection."""
 
@@ -64,16 +76,7 @@ class VerificationBot(commands.Bot):
         # 4. Register persistent verification view so buttons survive restarts.
         #    We pass dummy deps — discord.py only uses the custom_ids from this
         #    registration; actual deps are injected when a real interaction fires.
-        from bot.views.verification_view import VerificationView
-        self.add_view(
-            VerificationView(
-                guild_config_repo=self.guild_config_repo,
-                verification_repo=self.verification_repo,
-                verification_service=self.verification_service,
-                review_service=self.review_service,
-                openrouter_client=self.openrouter_client,
-            )
-        )
+        self.add_view(self.make_verification_view())
 
         # 5. Load cogs
         for cog in COGS:

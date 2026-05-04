@@ -1,34 +1,51 @@
-from pydantic_settings import BaseSettings
-from pydantic import Field
+from __future__ import annotations
+
+from typing import List, Optional
+
+from pydantic import AliasChoices, Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    # Discord
-    DISCORD_TOKEN: str
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    # Discord — accept common .env key names (see env.example)
+    DISCORD_TOKEN: str = Field(
+        validation_alias=AliasChoices(
+            "DISCORD_TOKEN",
+            "DISCORD_BOT_TOKEN",
+            "discord_bot_token",
+        ),
+    )
 
     # MongoDB
     MONGO_URI: str = "mongodb://localhost:27017"
     MONGO_DB_NAME: str = "verificationbot"
 
     # OpenRouter
-    OPENROUTER_API_KEY: str
+    OPENROUTER_API_KEY: str = Field(
+        validation_alias=AliasChoices(
+            "OPENROUTER_API_KEY",
+            "openrouter_api_key",
+        ),
+    )
     OPENROUTER_MODEL: str = "meta-llama/llama-3.1-8b-instruct:free"
     OPENROUTER_BASE_URL: str = "https://openrouter.ai/api/v1"
     OPENROUTER_TIMEOUT: int = 30  # seconds
 
     # Optional: seed guild ID for first-time setup
-    GUILD_ID: int | None = None
-
-    class Config:
-        env_file = ".env"
-        env_file_encoding = "utf-8"
+    GUILD_ID: Optional[int] = None
 
 
 settings = Settings()
 
 # Default questions — used when guild_config has none set yet.
 # Admins can override via /configure questions command.
-DEFAULT_VISITOR_QUESTIONS: list[str] = [
+DEFAULT_VISITOR_QUESTIONS: List[str] = [
     "How did you find this server?",
     "What brings you here today?",
     "Tell us a bit about yourself.",
@@ -36,7 +53,7 @@ DEFAULT_VISITOR_QUESTIONS: list[str] = [
     "What are your expectations from this community?",
 ]
 
-DEFAULT_FAN_QUESTIONS: list[str] = [
+DEFAULT_FAN_QUESTIONS: List[str] = [
     "How long have you been a fan and what got you into it?",
     "What is your favourite memory or moment related to your fandom?",
     "How did you find this server?",

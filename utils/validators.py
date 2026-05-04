@@ -1,10 +1,11 @@
 from dataclasses import dataclass
+from typing import List
 
 
 @dataclass
 class ValidationResult:
     valid: bool
-    errors: list[str]
+    errors: List[str]
 
 
 def word_count(text: str) -> int:
@@ -13,8 +14,8 @@ def word_count(text: str) -> int:
 
 
 def validate_answers(
-    answers: list[str],
-    questions: list[str],
+    answers: List[str],
+    questions: List[str],
     word_min: int = 5,
     word_max: int = 60,
 ) -> ValidationResult:
@@ -22,7 +23,7 @@ def validate_answers(
     Validate a list of answers against word count constraints.
     Returns a ValidationResult with a list of human-readable errors.
     """
-    errors: list[str] = []
+    errors: List[str] = []
 
     for i, (question, answer) in enumerate(zip(questions, answers), start=1):
         count = word_count(answer)

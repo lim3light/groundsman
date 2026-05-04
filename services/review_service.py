@@ -12,6 +12,7 @@ Responsibilities:
 
 import asyncio
 from datetime import datetime
+from typing import Optional
 
 import discord
 
@@ -172,7 +173,7 @@ class ReviewService:
         verification: Verification,
         config: GuildConfig,
         review_view: discord.ui.View,
-    ) -> discord.Thread | None:
+    ) -> Optional[discord.Thread]:
         if not config.mod_review_channel_id:
             log.error("mod_review_channel_id not configured for guild=%s", guild.id)
             return None
@@ -249,7 +250,7 @@ class ReviewService:
             verification = updated  # use DB-confirmed version
 
         # 2. Fetch member (may have left the server)
-        member: discord.Member | None = guild.get_member(int(verification.user_id))
+        member: Optional[discord.Member] = guild.get_member(int(verification.user_id))
         if member is None:
             try:
                 member = await guild.fetch_member(int(verification.user_id))
@@ -286,7 +287,7 @@ class ReviewService:
     async def _assign_role(
         self,
         guild: discord.Guild,
-        member: discord.Member | None,
+        member: Optional[discord.Member],
         status: VerificationStatus,
         verification_type: VerificationType,
         config: GuildConfig,
@@ -294,7 +295,7 @@ class ReviewService:
         if member is None:
             return
 
-        role_id: str | None = (
+        role_id: Optional[str] = (
             (config.fan_role_id if verification_type == VerificationType.FAN else config.visitor_role_id)
             if status == VerificationStatus.ACCEPTED
             else config.rejected_role_id
@@ -333,7 +334,7 @@ class ReviewService:
     async def _post_welcome(
         self,
         guild: discord.Guild,
-        member: discord.Member | None,
+        member: Optional[discord.Member],
         verification_type: VerificationType,
         status: VerificationStatus,
         config: GuildConfig,

@@ -5,7 +5,7 @@ Sits between the modal (Discord layer) and VerificationRepository (DB).
 Owns: duplicate checking, word-count validation, document creation.
 Post-submission side effects (threads, roles, logs) belong to ReviewService.
 """
-from typing import Optional
+from typing import List, Optional, Tuple
 
 import discord
 
@@ -31,14 +31,14 @@ class VerificationService:
         guild: discord.Guild,
         user: discord.Member,
         verification_type: VerificationType,
-        raw_answers: list[str],
+        raw_answers: List[str],
         config: GuildConfig,
-    ) -> tuple[bool, str, Optional[Verification]]:
+    ) -> Tuple[bool, str, Optional[Verification]]:
         """
         Validate and persist a new verification submission.
 
         Returns:
-            (success: bool, error_message: str, verification: Verification | None)
+            (success: bool, error_message: str, verification: Optional[Verification])
         """
         user_id = str(user.id)
         guild_id = str(guild.id)
@@ -72,7 +72,7 @@ class VerificationService:
             return False, error_text, None
 
         # 4. Build QuestionAnswer objects
-        qa_list: list[QuestionAnswer] = [
+        qa_list: List[QuestionAnswer] = [
             QuestionAnswer(
                 question=q,
                 answer=a,

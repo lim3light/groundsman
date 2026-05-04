@@ -1,6 +1,6 @@
 import asyncio
 import json
-from typing import Optional
+from typing import List, Optional
 
 import httpx
 
@@ -43,7 +43,7 @@ Guidelines:
 
 def _build_user_prompt(
     verification_type: VerificationType,
-    answers: list[QuestionAnswer],
+    answers: List[QuestionAnswer],
 ) -> str:
     lines = [
         f"Verification type: {verification_type.value.upper()}",
@@ -110,7 +110,7 @@ class OpenRouterClient:
     async def analyze_verification(
         self,
         verification_type: VerificationType,
-        answers: list[QuestionAnswer],
+        answers: List[QuestionAnswer],
     ) -> LLMAnalysis:
         """
         Send verification answers to the LLM and return a structured analysis.
