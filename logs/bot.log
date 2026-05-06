@@ -1,0 +1,16 @@
+2026-05-05 02:59:39 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-05 02:59:39 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-05 02:59:39 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-05 02:59:39 | INFO     | bot.bot | Slash commands synced globally
+2026-05-05 02:59:42 | INFO     | bot.bot | Bot ready: groundsman#9975 (ID: 1499416567127998734)
+2026-05-05 03:00:46 | DEBUG    | db.guild_config_repo | No guild_config found for guild=746769644211142667, returning defaults
+2026-05-05 03:00:47 | DEBUG    | db.guild_config_repo | Guild config upserted for guild=746769644211142667
+2026-05-05 03:00:47 | INFO     | bot.cogs.setup_cog | Verification message set up: guild=746769644211142667 channel=1499543335348473866 message=1500972987229278350
+2026-05-05 03:01:18 | DEBUG    | db.guild_config_repo | Guild config upserted for guild=746769644211142667
+2026-05-05 03:01:18 | INFO     | bot.cogs.setup_cog | Verification message set up: guild=746769644211142667 channel=1499527969603981482 message=1500973117735047208
+2026-05-05 03:04:07 | DEBUG    | db.guild_config_repo | Guild config upserted for guild=746769644211142667
+2026-05-05 03:05:02 | DEBUG    | db.guild_config_repo | Guild config upserted for guild=746769644211142667
+2026-05-05 03:28:13 | INFO     | bot.views.verification_view | Modal opened: user=912245654192001074 guild=746769644211142667 type=visitor
+2026-05-05 03:29:59 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-05 03:29:59 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-05 03:29:59 | INFO     | main | Interrupted — shutting down.
