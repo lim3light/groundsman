@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Optional
 
 import discord
 from discord import app_commands
@@ -137,6 +137,120 @@ class SetupCog(commands.Cog, name="Setup"):
             f"• Welcome: {welcome_channel.mention}",
             ephemeral=True,
         )
+
+    ########### adding questions for visitors and fans ###########
+    @configure_group.command(
+        name="questions_fans", 
+        description="Set verification questions for fans - at least 3") ### description in lookup
+    
+    @app_commands.describe(
+        q1="Add your first question",
+        q2="Add your second question",
+        q3="Add your third question",
+        q4="Add your fourth question (optional)",
+        q5="Add your fifth question (optional)",
+        )
+    async def set_fan_questions(
+        self,
+        interaction: discord.Interaction,
+        q1: str,
+        q2: str,
+        q3: str,
+        q4: Optional[str] = None,
+        q5: Optional[str] = None,
+    ) -> None: ## look up if this is correct
+
+        await interaction.response.defer(ephemeral=True)
+
+        questions = [q1, q2, q3]
+
+        if q4: 
+            questions.append(q4)
+        if q5: 
+            questions.append(q5)
+
+        # if len(questions) < 3:
+        #     await interaction.followup.send(
+        #         "At least 3 questions are required.",
+        #         ephemeral=True,
+        #         )
+
+
+        config = await self.bot.guild_config_repo.get(
+            str(interaction.guild.id))
+        
+        ### debugging
+        # print(questions)
+        
+        
+        config.fan_questions = questions
+
+        # config = await self.bot.guild_config_repo.get(str(interaction.guild.id))
+        # config.visitor_role_id = str(visitor_role.id)
+        # config.fan_role_id = str(fan_role.id)
+        # config.rejected_role_id = str(rejected_role.id)
+
+        await self.bot.guild_config_repo.upsert(config)
+
+        await interaction.followup.send(
+        "Fan questions updated successfully.",
+        ephemeral=True,
+        )
+
+
+    @configure_group.command(
+        name="visitor_questions", 
+        description="Set verification questions for visitors - at least 3") ### description in lookup
+    
+    @app_commands.describe(
+        q1="Add your first question",
+        q2="Add your second question",
+        q3="Add your third question",
+        q4="Add your fourth question (optional)",
+        q5="Add your fifth question (optional)",
+        )
+    async def set_visitor_questions(
+        self,
+        interaction: discord.Interaction,
+        q1: str,
+        q2: str,
+        q3: str,
+        q4: Optional[str] = None,
+        q5: Optional[str] = None,
+    ) -> None: ## look up if this is correct
+
+        await interaction.response.defer(ephemeral=True)
+        questions = [q1, q2, q3]
+
+        if q4: 
+            questions.append(q4)
+        if q5: 
+            questions.append(q5)
+
+        # if len(questions) < 3:
+        #     await interaction.followup.send(
+        #         "At least 3 questions are required.",
+        #         ephemeral=True,
+        #         )
+
+        config = await self.bot.guild_config_repo.get(
+            str(interaction.guild.id))
+
+        config.visitor_questions = questions
+
+        # config = await self.bot.guild_config_repo.get(str(interaction.guild.id))
+        # config.visitor_role_id = str(visitor_role.id)
+        # config.fan_role_id = str(fan_role.id)
+        # config.rejected_role_id = str(rejected_role.id)
+
+        await self.bot.guild_config_repo.upsert(config)
+
+        await interaction.followup.send( ## not response.send_ --- defer'd interaction
+        "Visitor questions updated successfully.",
+        ephemeral=True,
+        )
+
+
 
     @configure_group.command(
         name="wordlimits",

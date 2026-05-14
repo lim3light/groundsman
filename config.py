@@ -37,7 +37,11 @@ class Settings(BaseSettings):
     OPENROUTER_BASE_URL: str = "https://openrouter.ai/api/v1"
     OPENROUTER_TIMEOUT: int = 30  # seconds
 
-    # Optional: seed guild ID for first-time setup
+    
+    
+    # Optional: ### dev setup
+    ### will see faster dev changes
+
     GUILD_ID: Optional[int] = None
 
 

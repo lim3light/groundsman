@@ -14,3 +14,269 @@
 2026-05-05 03:29:59 | INFO     | db.mongo_client | MongoDB connection closed.
 2026-05-05 03:29:59 | INFO     | bot.bot | Bot shut down cleanly.
 2026-05-05 03:29:59 | INFO     | main | Interrupted — shutting down.
+2026-05-14 19:43:00 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-14 19:43:00 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-14 19:43:00 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-14 19:43:01 | INFO     | bot.bot | Slash commands synced globally
+2026-05-14 19:43:04 | INFO     | bot.bot | Bot ready: groundsman#9975 (ID: 1499416567127998734)
+2026-05-14 19:43:26 | DEBUG    | db.guild_config_repo | Guild config upserted for guild=746769644211142667
+2026-05-14 19:43:26 | INFO     | bot.cogs.setup_cog | Verification message set up: guild=746769644211142667 channel=1504455592213741641 message=1504486803162529902
+2026-05-14 19:43:29 | INFO     | bot.views.verification_view | Modal opened: user=587951319432691726 guild=746769644211142667 type=fan
+2026-05-14 19:44:45 | INFO     | bot.views.verification_view | Modal opened: user=587951319432691726 guild=746769644211142667 type=fan
+2026-05-14 19:45:06 | INFO     | db.verification_repo | Verification created: user=587951319432691726 guild=746769644211142667 type=VerificationType.FAN
+2026-05-14 19:45:06 | INFO     | services.verification_service | Submission accepted: user=587951319432691726 guild=746769644211142667 type=fan
+2026-05-14 19:45:08 | INFO     | services.review_service | Review thread created: thread=1504487227533561917 user=587951319432691726
+2026-05-14 19:45:08 | INFO     | bot.modals.verification_modal | Modal submitted: user=587951319432691726 thread=1504487227533561917 type=fan
+2026-05-14 19:45:29 | DEBUG    | ai.openrouter_client | Calling OpenRouter: model=openai/gpt-oss-120b:free type=fan
+2026-05-14 19:45:42 | INFO     | ai.openrouter_client | LLM analysis complete: recommendation=reject confidence=0.97
+2026-05-14 19:46:18 | INFO     | db.verification_repo | Verification resolved: thread=1504487227533561917 status=rejected by=zascare method=llm
+2026-05-14 19:46:19 | INFO     | services.review_service | Role 'test-reject' assigned to member 587951319432691726
+2026-05-14 19:46:19 | INFO     | services.review_service | Verification finalized: user=587951319432691726 status=rejected method=llm by=zascare
+2026-05-14 19:47:12 | INFO     | bot.views.verification_view | Modal opened: user=912245654192001074 guild=746769644211142667 type=fan
+2026-05-14 19:49:52 | INFO     | db.verification_repo | Verification created: user=912245654192001074 guild=746769644211142667 type=VerificationType.FAN
+2026-05-14 19:49:52 | INFO     | services.verification_service | Submission accepted: user=912245654192001074 guild=746769644211142667 type=fan
+2026-05-14 19:49:53 | INFO     | services.review_service | Review thread created: thread=1504488424944439508 user=912245654192001074
+2026-05-14 19:49:53 | INFO     | bot.modals.verification_modal | Modal submitted: user=912245654192001074 thread=1504488424944439508 type=fan
+2026-05-14 19:50:30 | DEBUG    | ai.openrouter_client | Calling OpenRouter: model=openai/gpt-oss-120b:free type=fan
+2026-05-14 19:50:43 | INFO     | ai.openrouter_client | LLM analysis complete: recommendation=accept confidence=0.96
+2026-05-14 19:51:07 | INFO     | db.verification_repo | Verification resolved: thread=1504488424944439508 status=accepted by=zascare method=llm
+2026-05-14 19:51:08 | INFO     | services.review_service | Role 'test-fan' assigned to member 912245654192001074
+2026-05-14 19:51:08 | INFO     | services.review_service | Verification finalized: user=912245654192001074 status=accepted method=llm by=zascare
+2026-05-14 19:51:39 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-14 19:51:39 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-14 19:51:39 | INFO     | main | Interrupted — shutting down.
+2026-05-14 19:51:45 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-14 19:51:45 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-14 19:51:45 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-14 19:51:46 | INFO     | bot.bot | Slash commands synced globally
+2026-05-14 19:51:49 | INFO     | bot.bot | Bot ready: groundsman#9975 (ID: 1499416567127998734)
+2026-05-14 19:52:27 | INFO     | bot.views.verification_view | Modal opened: user=587951319432691726 guild=746769644211142667 type=visitor
+2026-05-14 19:54:13 | INFO     | db.verification_repo | Verification created: user=587951319432691726 guild=746769644211142667 type=VerificationType.VISITOR
+2026-05-14 19:54:13 | INFO     | services.verification_service | Submission accepted: user=587951319432691726 guild=746769644211142667 type=visitor
+2026-05-14 19:54:14 | INFO     | services.review_service | Review thread created: thread=1504489520878452857 user=587951319432691726
+2026-05-14 19:54:15 | INFO     | bot.modals.verification_modal | Modal submitted: user=587951319432691726 thread=1504489520878452857 type=visitor
+2026-05-14 19:56:15 | DEBUG    | ai.openrouter_client | Calling OpenRouter: model=openai/gpt-oss-120b:free type=visitor
+2026-05-14 19:56:24 | INFO     | ai.openrouter_client | LLM analysis complete: recommendation=accept confidence=0.78
+2026-05-14 19:56:48 | INFO     | db.verification_repo | Verification resolved: thread=1504489520878452857 status=accepted by=zascare method=llm
+2026-05-14 19:56:48 | INFO     | services.review_service | Role 'test-visitor' assigned to member 587951319432691726
+2026-05-14 19:56:48 | INFO     | services.review_service | Verification finalized: user=587951319432691726 status=accepted method=llm by=zascare
+2026-05-14 23:34:53 | INFO     | bot.views.verification_view | Modal opened: user=587951319432691726 guild=1034845577541845082 type=fan
+2026-05-14 23:41:31 | INFO     | bot.views.verification_view | Modal opened: user=587951319432691726 guild=1034845577541845082 type=visitor
+2026-05-14 23:44:35 | INFO     | bot.views.verification_view | Modal opened: user=587951319432691726 guild=1034845577541845082 type=visitor
+2026-05-14 23:44:56 | INFO     | bot.views.verification_view | Modal opened: user=587951319432691726 guild=746769644211142667 type=fan
+2026-05-15 00:03:05 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-15 00:03:05 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-15 00:03:05 | INFO     | main | Interrupted — shutting down.
+2026-05-15 00:03:17 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-15 00:03:17 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-15 00:03:17 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-15 00:03:17 | INFO     | bot.bot | Slash commands synced globally
+2026-05-15 00:03:22 | INFO     | bot.bot | Bot ready: groundsman#9975 (ID: 1499416567127998734)
+2026-05-15 00:03:24 | INFO     | bot.views.verification_view | Modal opened: user=587951319432691726 guild=746769644211142667 type=fan
+2026-05-15 00:03:31 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-15 00:03:31 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-15 00:03:31 | INFO     | main | Interrupted — shutting down.
+2026-05-15 00:04:14 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-15 00:04:14 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-15 00:04:14 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-15 00:04:15 | INFO     | bot.bot | Slash commands synced globally
+2026-05-15 00:04:19 | INFO     | bot.bot | Bot ready: groundsman#9975 (ID: 1499416567127998734)
+2026-05-15 00:05:17 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-15 00:05:17 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-15 00:05:17 | INFO     | main | Interrupted — shutting down.
+2026-05-15 00:05:27 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-15 00:05:27 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-15 00:05:27 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-15 00:05:27 | INFO     | bot.bot | Slash commands synced globally
+2026-05-15 00:05:30 | INFO     | bot.bot | Bot ready: groundsman#9975 (ID: 1499416567127998734)
+2026-05-15 00:05:52 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-15 00:05:52 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-15 00:05:52 | INFO     | main | Interrupted — shutting down.
+2026-05-15 00:06:07 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-15 00:06:07 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-15 00:06:07 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-15 00:06:08 | INFO     | bot.bot | Slash commands synced globally
+2026-05-15 00:06:11 | INFO     | bot.bot | Bot ready: groundsman#9975 (ID: 1499416567127998734)
+2026-05-15 00:06:34 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-15 00:06:34 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-15 00:06:34 | INFO     | main | Interrupted — shutting down.
+2026-05-15 00:06:40 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-15 00:06:40 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-15 00:06:40 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-15 00:06:42 | INFO     | bot.bot | Slash commands synced globally
+2026-05-15 00:06:45 | INFO     | bot.bot | Bot ready: groundsman#9975 (ID: 1499416567127998734)
+2026-05-15 00:07:14 | DEBUG    | db.guild_config_repo | Guild config upserted for guild=746769644211142667
+2026-05-15 00:07:14 | INFO     | bot.cogs.setup_cog | Verification message set up: guild=746769644211142667 channel=1504455592213741641 message=1504553191390580757
+2026-05-15 00:14:24 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-15 00:14:24 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-15 00:14:24 | INFO     | main | Interrupted — shutting down.
+2026-05-15 00:14:44 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-15 00:14:44 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-15 00:14:44 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-15 00:14:44 | INFO     | bot.bot | Slash commands synced globally
+2026-05-15 00:14:47 | INFO     | bot.bot | Bot ready: groundsman#9975 (ID: 1499416567127998734)
+2026-05-15 00:15:26 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-15 00:15:26 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-15 00:15:26 | INFO     | main | Interrupted — shutting down.
+2026-05-15 00:15:31 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-15 00:15:31 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-15 00:15:31 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-15 00:15:31 | INFO     | bot.bot | Slash commands synced globally
+2026-05-15 00:15:34 | INFO     | bot.bot | Bot ready: groundsman#9975 (ID: 1499416567127998734)
+2026-05-15 00:15:57 | INFO     | bot.views.verification_view | Modal opened: user=587951319432691726 guild=746769644211142667 type=fan
+2026-05-15 02:15:27 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-15 02:15:27 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-15 02:15:27 | INFO     | main | Interrupted — shutting down.
+2026-05-15 02:15:49 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-15 02:15:49 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-15 02:15:49 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-15 02:15:49 | INFO     | bot.bot | Slash commands synced globally
+2026-05-15 02:15:52 | INFO     | bot.bot | Bot ready: groundsman#9975 (ID: 1499416567127998734)
+2026-05-15 02:16:37 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-15 02:16:37 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-15 02:16:37 | INFO     | main | Interrupted — shutting down.
+2026-05-15 02:16:42 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-15 02:16:42 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-15 02:16:42 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-15 02:16:43 | INFO     | bot.bot | Slash commands synced globally
+2026-05-15 02:16:46 | INFO     | bot.bot | Bot ready: groundsman#9975 (ID: 1499416567127998734)
+2026-05-15 02:24:33 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-15 02:24:33 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-15 02:24:33 | INFO     | main | Interrupted — shutting down.
+2026-05-15 02:24:46 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-15 02:24:46 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-15 02:24:46 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-15 02:24:48 | INFO     | bot.bot | Slash commands synced globally
+2026-05-15 02:24:51 | INFO     | bot.bot | Bot ready: groundsman#9975 (ID: 1499416567127998734)
+2026-05-15 02:26:04 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-15 02:26:04 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-15 02:26:04 | INFO     | main | Interrupted — shutting down.
+2026-05-15 02:26:09 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-15 02:26:09 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-15 02:26:09 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-15 02:26:10 | INFO     | bot.bot | Slash commands synced globally
+2026-05-15 02:26:13 | INFO     | bot.bot | Bot ready: groundsman#9975 (ID: 1499416567127998734)
+2026-05-15 02:27:34 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-15 02:27:34 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-15 02:27:34 | INFO     | main | Interrupted — shutting down.
+2026-05-15 02:27:49 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-15 02:27:49 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-15 02:27:49 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-15 02:27:51 | INFO     | bot.bot | Slash commands synced globally
+2026-05-15 02:27:54 | INFO     | bot.bot | Bot ready: groundsman#9975 (ID: 1499416567127998734)
+2026-05-15 02:28:21 | DEBUG    | db.guild_config_repo | No guild_config found for guild=926097658488176670, returning defaults
+2026-05-15 02:28:21 | DEBUG    | db.guild_config_repo | Guild config upserted for guild=926097658488176670
+2026-05-15 02:28:22 | INFO     | bot.cogs.setup_cog | Verification message set up: guild=926097658488176670 channel=1504557936775528488 message=1504588706827206758
+2026-05-15 02:28:54 | DEBUG    | db.guild_config_repo | Guild config upserted for guild=926097658488176670
+2026-05-15 02:29:12 | DEBUG    | db.guild_config_repo | Guild config upserted for guild=926097658488176670
+2026-05-15 02:31:21 | DEBUG    | db.guild_config_repo | Guild config upserted for guild=1034845577541845082
+2026-05-15 02:36:56 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-15 02:36:56 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-15 02:36:56 | INFO     | main | Interrupted — shutting down.
+2026-05-15 02:37:05 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-15 02:37:05 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-15 02:37:05 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-15 02:37:06 | INFO     | bot.bot | Slash commands synced globally
+2026-05-15 02:37:09 | INFO     | bot.bot | Bot ready: groundsman#9975 (ID: 1499416567127998734)
+2026-05-15 02:37:50 | DEBUG    | db.guild_config_repo | Guild config upserted for guild=1034845577541845082
+2026-05-15 02:38:41 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-15 02:38:41 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-15 02:38:41 | INFO     | main | Interrupted — shutting down.
+2026-05-15 02:39:07 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-15 02:39:07 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-15 02:39:07 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-15 02:39:07 | INFO     | bot.bot | Slash commands synced globally
+2026-05-15 02:39:10 | INFO     | bot.bot | Bot ready: groundsman#9975 (ID: 1499416567127998734)
+2026-05-15 02:40:18 | DEBUG    | db.guild_config_repo | Guild config upserted for guild=1034845577541845082
+2026-05-15 02:49:42 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-15 02:49:42 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-15 02:49:42 | INFO     | main | Interrupted — shutting down.
+2026-05-15 02:49:57 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-15 02:49:57 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-15 02:49:57 | ERROR    | bot.bot | Failed to load cog bot.cogs.setup_cog: Extension 'bot.cogs.setup_cog' raised an error: TypeError: unsupported operand type(s) for |: 'type' and 'NoneType'
+Traceback (most recent call last):
+  File "/home/sahil/anaconda3/envs/discord/lib/python3.8/site-packages/discord/ext/commands/bot.py", line 935, in _load_from_module_spec
+    spec.loader.exec_module(lib)  # type: ignore
+  File "<frozen importlib._bootstrap_external>", line 843, in exec_module
+  File "<frozen importlib._bootstrap>", line 219, in _call_with_frames_removed
+  File "/home/sahil/Documents/z/groundsman/bot/cogs/setup_cog.py", line 19, in <module>
+    class SetupCog(commands.Cog, name="Setup"):
+  File "/home/sahil/Documents/z/groundsman/bot/cogs/setup_cog.py", line 153, in SetupCog
+    async def set_fan_questions(
+  File "/home/sahil/anaconda3/envs/discord/lib/python3.8/site-packages/discord/app_commands/commands.py", line 1914, in decorator
+    command = Command(
+  File "/home/sahil/anaconda3/envs/discord/lib/python3.8/site-packages/discord/app_commands/commands.py", line 666, in __init__
+    self._params: Dict[str, CommandParameter] = _extract_parameters_from_callback(callback, callback.__globals__)
+  File "/home/sahil/anaconda3/envs/discord/lib/python3.8/site-packages/discord/app_commands/commands.py", line 373, in _extract_parameters_from_callback
+    resolved = resolve_annotation(parameter.annotation, globalns, globalns, cache)
+  File "/home/sahil/anaconda3/envs/discord/lib/python3.8/site-packages/discord/utils.py", line 1175, in resolve_annotation
+    return evaluate_annotation(annotation, globalns, locals, cache)
+  File "/home/sahil/anaconda3/envs/discord/lib/python3.8/site-packages/discord/utils.py", line 1117, in evaluate_annotation
+    evaluated = evaluate_annotation(eval(tp, globals, locals), globals, locals, cache)
+  File "<string>", line 1, in <module>
+TypeError: unsupported operand type(s) for |: 'type' and 'NoneType'
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/sahil/Documents/z/groundsman/bot/bot.py", line 84, in setup_hook
+    await self.load_extension(cog)
+  File "/home/sahil/anaconda3/envs/discord/lib/python3.8/site-packages/discord/ext/commands/bot.py", line 1013, in load_extension
+    await self._load_from_module_spec(spec, name)
+  File "/home/sahil/anaconda3/envs/discord/lib/python3.8/site-packages/discord/ext/commands/bot.py", line 938, in _load_from_module_spec
+    raise errors.ExtensionFailed(key, e) from e
+discord.ext.commands.errors.ExtensionFailed: Extension 'bot.cogs.setup_cog' raised an error: TypeError: unsupported operand type(s) for |: 'type' and 'NoneType'
+2026-05-15 02:49:57 | INFO     | bot.bot | Slash commands synced globally
+2026-05-15 02:50:00 | INFO     | bot.bot | Bot ready: groundsman#9975 (ID: 1499416567127998734)
+2026-05-15 02:51:39 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-15 02:51:39 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-15 02:51:39 | INFO     | main | Interrupted — shutting down.
+2026-05-15 02:51:47 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-15 02:51:47 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-15 02:51:47 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-15 02:51:47 | INFO     | bot.bot | Slash commands synced globally
+2026-05-15 02:51:50 | INFO     | bot.bot | Bot ready: groundsman#9975 (ID: 1499416567127998734)
+2026-05-15 02:53:49 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-15 02:53:49 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-15 02:53:49 | INFO     | main | Interrupted — shutting down.
+2026-05-15 02:53:56 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-15 02:53:56 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-15 02:53:56 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-15 02:53:57 | INFO     | bot.bot | Slash commands synced globally
+2026-05-15 02:54:00 | INFO     | bot.bot | Bot ready: groundsman#9975 (ID: 1499416567127998734)
+2026-05-15 02:54:28 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-15 02:54:28 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-15 02:54:28 | INFO     | main | Interrupted — shutting down.
+2026-05-15 02:58:36 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-15 02:58:36 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-15 02:58:36 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-15 02:58:37 | INFO     | bot.bot | Slash commands synced globally
+2026-05-15 02:58:40 | INFO     | bot.bot | Bot ready: groundsman#9975 (ID: 1499416567127998734)
+2026-05-15 03:02:06 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-15 03:02:06 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-15 03:02:06 | INFO     | main | Interrupted — shutting down.
+2026-05-15 03:04:14 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-15 03:04:14 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-15 03:04:14 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-15 03:04:14 | INFO     | bot.bot | Slash commands synced globally
+2026-05-15 03:04:18 | INFO     | bot.bot | Bot ready: groundsman#9975 (ID: 1499416567127998734)
+2026-05-15 03:10:52 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-15 03:10:52 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-15 03:10:52 | INFO     | main | Interrupted — shutting down.
+2026-05-15 03:10:57 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-15 03:10:57 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-15 03:10:57 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-15 03:10:59 | INFO     | bot.bot | Slash commands synced globally
+2026-05-15 03:11:02 | INFO     | bot.bot | Bot ready: groundsman#9975 (ID: 1499416567127998734)
+2026-05-15 03:17:07 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-15 03:17:07 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-15 03:17:07 | INFO     | main | Interrupted — shutting down.
+2026-05-15 03:17:14 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-15 03:17:14 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-15 03:17:14 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-15 03:17:15 | INFO     | bot.bot | Slash commands synced to guild 1034845577541845082
+2026-05-15 03:17:18 | INFO     | bot.bot | Bot ready: groundsman#9975 (ID: 1499416567127998734)
+2026-05-15 03:17:40 | DEBUG    | db.guild_config_repo | Guild config upserted for guild=1034845577541845082
+2026-05-15 03:18:05 | DEBUG    | db.guild_config_repo | Guild config upserted for guild=1034845577541845082
+2026-05-15 03:18:25 | INFO     | bot.views.verification_view | Modal opened: user=587951319432691726 guild=1034845577541845082 type=fan
+2026-05-15 03:18:56 | INFO     | main | Interrupted — shutting down.

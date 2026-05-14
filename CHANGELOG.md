@@ -10,6 +10,27 @@ All notable changes to the Verification Bot will be documented here.
 
 Use this section for every merge or local change worth remembering; roll entries into a versioned block when you tag a release.
 
+
+### 2026-05-15 
+
+## Added
+- Added `/configure fan_questions` command to configure RM fan verification questions per guild.
+- Added `/configure visitor_questions` command to configure visitor verification questions per guild.
+- Guild question configuration now supports a minimum of **3 questions** and up to **5 questions** per verification type.
+- Added `GUILD_ID` environment configuration for faster guild-specific slash command syncing during development.
+- Added dynamic placeholder support for modal question inputs so long questions remain fully readable inside Discord components.
+
+## Changed
+- Verification modal question inputs now use the question text as the `placeholder` instead of the `label`.
+- Text input labels are now shortened to respect Discord's **45 character label limit**.
+- Placeholder text now supports Discord's **100 character limit**, allowing longer verification questions to display properly.
+- Slash command syncing now prioritizes guild sync when `GUILD_ID` is configured, avoiding slow global propagation delays.
+
+## Improved
+- Improved readability of verification forms for longer custom questions.
+- Improved development workflow with significantly faster slash command updates and testing.
+- Improved guild customization flexibility for visitor and fan onboarding flows.
+
 ### Fixed — 2026-05-05
 
 - **Settings / `.env`:** `DISCORD_TOKEN` can be read from `DISCORD_TOKEN`, `DISCORD_BOT_TOKEN`, or `discord_bot_token` (fixes Pydantic `ValidationError` when the token used a legacy key name). `OPENROUTER_API_KEY` also accepts `openrouter_api_key`.

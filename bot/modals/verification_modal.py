@@ -17,12 +17,14 @@ log = get_logger(__name__)
 
 
 def _make_text_input(question: str, index: int) -> TextInput:
-    label = f"Q{index}: {question}"
+    label = f"Qustion {index}: {question}"
     if len(label) > 45:
-        label = label[:42] + "..."
+        label = label[:30] + "..."
     return TextInput(
         label=label,
-        placeholder="Min 5 words, max 60 words",
+        # placeholder="Min 5 words, max 60 words",
+        placeholder=question,
+        # placeholder="How long have you been a fan and what got you into it? He he ha ha, this is bullshit, smh, why only 45 character limit for lables",
         style=discord.TextStyle.paragraph,
         required=True,
         min_length=10,
@@ -95,7 +97,7 @@ class VerificationModal(Modal):
             await interaction.followup.send(
                 f"**Your answers did not meet the requirements:**\n{error_msg}\n\n"
                 "Please click the verify button again to resubmit.",
-                ephemeral=True,
+                ephemeral=False, ##true
             )
             return
 

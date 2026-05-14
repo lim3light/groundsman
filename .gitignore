@@ -2,4 +2,7 @@
 readme.txt
 readme_claude.txt
 __pycache__/
+*/*/__pycache__/
+how_to.md
+__pycache__/
 *.py[cod]

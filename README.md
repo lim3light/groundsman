@@ -4,6 +4,9 @@ A production-grade Discord verification bot with AI-assisted moderation. Users v
 
 ---
 
+# For tracking updates check --- [`CHANGELOG.md`](./CHANGELOG.md).
+
+
 ## Table of Contents
 
 - [Features](#features)
