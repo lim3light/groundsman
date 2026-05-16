@@ -33,7 +33,7 @@ class VerificationService:
         verification_type: VerificationType,
         raw_answers: List[str],
         config: GuildConfig,
-    ) -> Tuple[bool, str, Optional[Verification]]:
+    ) -> Tuple[bool, str, Optional[Verification], Optional[Verification]]: ### adding additional for fetching previous record if they exist
         """
         Validate and persist a new verification submission.
 
@@ -53,6 +53,16 @@ class VerificationService:
                 None,
             )
 
+
+
+        ## check previous verificatoin 
+
+        previous_verification = await self._repo.get_latest_verification(user_id, guild_id)
+        
+        if previous_verification: 
+            log.info(f"Previous verification found for {user_id}")
+
+
         # 2. Select the correct question set
         questions = (
             config.visitor_questions
@@ -70,6 +80,7 @@ class VerificationService:
         if not result.valid:
             error_text = "\n".join(f"• {e}" for e in result.errors)
             return False, error_text, None
+
 
         # 4. Build QuestionAnswer objects
         qa_list: List[QuestionAnswer] = [
@@ -95,4 +106,6 @@ class VerificationService:
             "Submission accepted: user=%s guild=%s type=%s",
             user_id, guild_id, verification_type.value,
         )
-        return True, "", verification
+
+        ### returning previous_verification if it exists
+        return True, "", verification, previous_verification

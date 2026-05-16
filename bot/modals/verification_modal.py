@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Callable, List
+from typing import TYPE_CHECKING, Callable, List, Optional
 
 import discord
 from discord.ui import Modal, TextInput
@@ -17,8 +17,8 @@ log = get_logger(__name__)
 
 
 def _make_text_input(question: str, index: int) -> TextInput:
-    label = f"Qustion {index}: {question}"
-    if len(label) > 45:
+    label = f"{question}"
+    if len(label) > 42:
         label = label[:30] + "..."
     return TextInput(
         label=label,
@@ -49,7 +49,9 @@ class VerificationModal(Modal):
         config: GuildConfig,
         verification_service: VerificationService,
         review_service: ReviewService,
-        review_view_factory: Callable[[Verification, GuildConfig], discord.ui.View],
+        review_view_factory: Callable[
+                [Verification, Optional[Verification], GuildConfig],
+                discord.ui.View,]
     ) -> None:
         label = (
             "Visitor Verification"
@@ -85,7 +87,9 @@ class VerificationModal(Modal):
 
         raw_answers = [inp.value for inp in self._inputs]
 
-        success, error_msg, verification = await self._verification_service.submit(
+
+        ### adding previous verification to store older records
+        success, error_msg, verification, previous_verification = await self._verification_service.submit(
             guild=guild,
             user=user,
             verification_type=self._verification_type,
@@ -97,15 +101,20 @@ class VerificationModal(Modal):
             await interaction.followup.send(
                 f"**Your answers did not meet the requirements:**\n{error_msg}\n\n"
                 "Please click the verify button again to resubmit.",
-                ephemeral=False, ##true
+                ephemeral=True, ##true
             )
             return
+        
 
-        review_view = self._review_view_factory(verification, self._config)
+        ### previous verification ---->>>>
+        review_view = self._review_view_factory(
+            verification, 
+            self._config)
 
         thread = await self._review_service.create_review_thread(
             guild=guild,
             verification=verification,
+            previous_verification=previous_verification,
             config=self._config,
             review_view=review_view,
         )

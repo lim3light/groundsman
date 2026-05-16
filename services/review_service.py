@@ -33,7 +33,7 @@ log = get_logger(__name__)
 
 # ─── Embed builders ──────────────────────────────────────────────────────────
 
-def _submission_embed(verification: Verification) -> discord.Embed:
+def _submission_embed(verification: Verification, previous_verification: Optional[Verification]) -> discord.Embed:
     colour = (
         discord.Colour.blue()
         if verification.verification_type == VerificationType.FAN
@@ -51,7 +51,32 @@ def _submission_embed(verification: Verification) -> discord.Embed:
         value=verification.verification_type.value.capitalize(),
         inline=True,
     )
+
+
+    #### setting up the view --- previous records go here
+    if previous_verification: 
+
+            embed.add_field(
+                name="**Previous Verification**",
+                value=None,
+                inline=False,
+            )
+            embed.add_field(
+                name="Previous Status",
+                value=f"{previous_verification.status.value.upper()} :: {previous_verification.verification_type.value.upper()}",
+                inline=True,
+            )
+            embed.add_field(
+                name="Submitted At",
+                value=f"<t:{int(previous_verification.created_at.timestamp())}:R>",
+                inline=True,
+            )
+
+
     for i, qa in enumerate(verification.answers, start=1):
+
+
+        ### no previous record exists
         embed.add_field(
             name=f"Q{i}: {qa.question}",
             value=f"{qa.answer}\n*({qa.word_count} words)*",
@@ -171,6 +196,7 @@ class ReviewService:
         self,
         guild: discord.Guild,
         verification: Verification,
+        previous_verification: Optional[Verification],
         config: GuildConfig,
         review_view: discord.ui.View,
     ) -> Optional[discord.Thread]:
@@ -200,7 +226,7 @@ class ReviewService:
             log.error("Failed to create review thread: %s", exc)
             return None
 
-        embed = _submission_embed(verification)
+        embed = _submission_embed(verification, previous_verification)
         await thread.send(embed=embed, view=review_view)
 
         await self._verifications.set_thread_id(

@@ -5,6 +5,7 @@ Registered once in setup_hook() so button interactions survive restarts.
 custom_ids must remain stable strings.
 """
 from __future__ import annotations
+from typing import Optional
 
 import discord
 
@@ -122,11 +123,12 @@ class VerificationView(discord.ui.View):
             "Modal opened: user=%s guild=%s type=%s",
             user_id, guild_id, verification_type.value,
         )
-
+    #### adding older option as well
     def _make_review_view(self, verification, config) -> discord.ui.View:
         from bot.views.review_view import ReviewView
         return ReviewView(
             verification=verification,
+            # previous_verification = previous_verification,
             review_service=self._review_service,
             openrouter_client=self._openrouter,
             verification_repo=self._verification_repo,

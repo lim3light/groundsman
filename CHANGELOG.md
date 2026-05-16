@@ -10,6 +10,8 @@ All notable changes to the Verification Bot will be documented here.
 
 Use this section for every merge or local change worth remembering; roll entries into a versioned block when you tag a release.
 
+#### 2026-05-17
+- Added user verifcation histroy. If a previous verification record of that user exists, in the review thread their verification type (fan/visitor) and verification status will be visible.
 
 ### 2026-05-15 
 

@@ -46,6 +46,30 @@ class VerificationRepository:
         doc.pop("_id", None)
         return Verification(**doc)
 
+    #### fetching previous answers if they exist
+
+    async def get_latest_verification(
+        self, user_id: str, guild_id: str,
+    ) -> Optional[Verification]:
+        """find the latest previous submission of the user"""
+
+        doc = await self._col.find_one(
+            {
+                "user_id": user_id,
+                "guild_id": guild_id
+            },
+            sort = [("created_at", -1)] ### indexed queries 
+        )
+        if doc is None:
+            return None
+
+        doc.pop("_id", None)
+
+        return Verification(**doc)
+
+
+
+
     async def get_by_thread(self, thread_id: str) -> Optional[Verification]:
         """Fetch a verification by its review thread ID."""
         doc = await self._col.find_one({"thread_id": thread_id})

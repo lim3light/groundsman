@@ -6,3 +6,5 @@ __pycache__/
 how_to.md
 __pycache__/
 *.py[cod]
+test.ipynb
+test.py
