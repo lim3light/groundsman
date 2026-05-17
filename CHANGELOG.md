@@ -10,7 +10,19 @@ All notable changes to the Verification Bot will be documented here.
 
 Use this section for every merge or local change worth remembering; roll entries into a versioned block when you tag a release.
 
-#### 2026-05-17
+### 2026-05-18
+- Fixed role assignment bug where moderator-selected review outcome
+  (`Accept as Visitor` / `Accept as RM Fan`) was ignored and users
+  always received the role matching their original application type.
+- Added `final_role_type` to verification records to separately track:
+  - what the user applied as
+  - what role moderators ultimately granted
+- Improved moderation logs:
+  - Added `Applied As`
+  - Added `Granted As`
+
+ 
+### 2026-05-17
 - Added user verifcation histroy. If a previous verification record of that user exists, in the review thread their verification type (fan/visitor) and verification status will be visible.
 Next commit : 
 - Added display avatar in review embed, user account creation date

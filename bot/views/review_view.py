@@ -126,10 +126,21 @@ class AIConfirmView(discord.ui.View):
         for item in self.children:
             item.disabled = True  # type: ignore[attr-defined]
 
+        
+        ### handling AI decition roles via this 
+        
+        assigned_role_type = (
+            self._verification.verification_type
+            if status == VerificationStatus.ACCEPTED
+            else None
+            )
+
+
         await self._review_service.finalize(
             guild=guild,
             thread=thread,
             verification=self._verification,
+            assigned_role_type=assigned_role_type,
             status=status,
             reviewed_by=mod,
             method=method,
@@ -228,17 +239,27 @@ class ReviewView(discord.ui.View):
             await interaction.followup.send("Must be used inside a thread.", ephemeral=True)
             return
 
+
+        assigned_role_type = None
+
+
         if value == "accept_visitor":
             status = VerificationStatus.ACCEPTED
 
             # Patch verification_type for role mapping if originally fan
             # self._verification.verification_type
-            self._verification.verification_type = VerificationType.VISITOR
+            # self._verification.verification_type = VerificationType.VISITOR
+
+            assigned_role_type = VerificationType.VISITOR
 
               # use as-is, role determined by config
         elif value == "accept_fan":
             status = VerificationStatus.ACCEPTED
-            self._verification.verification_type = VerificationType.FAN
+
+            # self._verification.verification_type = VerificationType.FAN
+
+            assigned_role_type = VerificationType.FAN
+
 
         elif value == "reject":
             status = VerificationStatus.REJECTED
@@ -255,6 +276,7 @@ class ReviewView(discord.ui.View):
             guild=guild,
             thread=thread,
             verification=self._verification,
+            assigned_role_type=assigned_role_type,
             status=status,
             reviewed_by=mod,
             method=ReviewMethod.MANUAL,

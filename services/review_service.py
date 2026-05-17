@@ -166,11 +166,32 @@ def _log_embed(
         value=f"<@{verification.user_id}> (`{verification.username}`)",
         inline=True,
     )
+    # embed.add_field(
+    #     name="Type",
+    #     value=verification.verification_type.value.capitalize(),
+    #     inline=True,
+    # )
+
+    ### handling conflict 
     embed.add_field(
-        name="Type",
-        value=verification.verification_type.value.capitalize(),
-        inline=True,
-    )
+    name="Applied As",
+    value=verification.verification_type.value.capitalize(),
+    inline=True,
+    )   
+
+
+    if (
+    status == VerificationStatus.ACCEPTED
+    and verification.final_role_type
+    ):
+        embed.add_field(
+            name="Granted As",
+            value=verification.final_role_type.value.capitalize(),
+            inline=True,
+        )
+
+
+
     embed.add_field(name="Reviewed By", value=f"<@{reviewed_by.id}>", inline=True)
     embed.add_field(name="Method", value=method.value.upper(), inline=True)
 
@@ -290,11 +311,20 @@ class ReviewService:
         reviewed_by: discord.Member,
         method: ReviewMethod,
         config: GuildConfig,
+        assigned_role_type: Optional[VerificationType] = None,
     ) -> None:
         """
         Apply a decision. Side effects run concurrently — a failure in one
         (e.g. welcome message) does not block the others.
         """
+
+        effective_role_type = (   #### fix for log embed, granted as won't show assigned role type as default in case of rejection now 
+            (assigned_role_type or verification.verification_type)
+            if status == VerificationStatus.ACCEPTED
+            else None
+        )
+
+
         # 1. Resolve in DB first
         updated = await self._verifications.resolve(
             thread_id=str(thread.id),
@@ -302,9 +332,16 @@ class ReviewService:
             reviewed_by=str(reviewed_by.id),
             reviewed_by_username=str(reviewed_by),
             method=method,
+            final_role_type=effective_role_type,
         )
+
+
+
         if updated:
             verification = updated  # use DB-confirmed version
+
+        
+
 
         # 2. Fetch member (may have left the server)
         member: Optional[discord.Member] = guild.get_member(int(verification.user_id))
@@ -318,9 +355,9 @@ class ReviewService:
 
         # 3. Run all side effects concurrently
         results = await asyncio.gather(
-            self._assign_role(guild, member, status, verification.verification_type, config),
+            self._assign_role(guild, member, status, effective_role_type, config),
             self._post_log(guild, verification, status, reviewed_by, method, config),
-            self._post_welcome(guild, member, verification.verification_type, status, config),
+            self._post_welcome(guild, member, effective_role_type, status, config),
             self._archive_thread(thread),
             return_exceptions=True,
         )

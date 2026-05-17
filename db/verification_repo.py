@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional
+from typing import Optional, final
 
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
@@ -8,6 +8,7 @@ from db.models import (
     ReviewMethod,
     Verification,
     VerificationStatus,
+    VerificationType,
 )
 from utils.logger import get_logger
 
@@ -108,6 +109,8 @@ class VerificationRepository:
         reviewed_by: str,
         reviewed_by_username: str,
         method: ReviewMethod,
+        final_role_type: Optional[VerificationType] = None,
+
     ) -> Optional[Verification]:
         """
         Mark a verification as accepted/rejected.
@@ -124,6 +127,7 @@ class VerificationRepository:
                     "review_method": method.value,
                     "reviewed_at": now,
                     "updated_at": now,
+                    "final_role_type": final_role_type.value if final_role_type else None,
                 }
             },
             return_document=True,
