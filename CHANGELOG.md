@@ -12,6 +12,8 @@ Use this section for every merge or local change worth remembering; roll entries
 
 #### 2026-05-17
 - Added user verifcation histroy. If a previous verification record of that user exists, in the review thread their verification type (fan/visitor) and verification status will be visible.
+Next commit : 
+- Added display avatar in review embed, user account creation date
 
 ### 2026-05-15 
 

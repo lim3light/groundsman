@@ -17,7 +17,7 @@ log = get_logger(__name__)
 
 
 def _make_text_input(question: str, index: int) -> TextInput:
-    label = f"{question}"
+    label = f"{question.upper()}"
     if len(label) > 42:
         label = label[:30] + "..."
     return TextInput(
@@ -99,7 +99,7 @@ class VerificationModal(Modal):
 
         if not success:
             await interaction.followup.send(
-                f"**Your answers did not meet the requirements:**\n{error_msg}\n\n"
+                f"{user.mention} **Your answers did not meet the requirements:**\n{error_msg}\n\n"
                 "Please click the verify button again to resubmit.",
                 ephemeral=True, ##true
             )

@@ -33,7 +33,13 @@ log = get_logger(__name__)
 
 # ─── Embed builders ──────────────────────────────────────────────────────────
 
-def _submission_embed(verification: Verification, previous_verification: Optional[Verification]) -> discord.Embed:
+### adding discord.Member to fetch other member details - pfp, status etc
+def _submission_embed(verification: Verification, previous_verification: Optional[Verification], member: discord.Member) -> discord.Embed:
+    
+    ## displaying display avatar as thumbnail of the embed
+    
+
+    
     colour = (
         discord.Colour.blue()
         if verification.verification_type == VerificationType.FAN
@@ -44,7 +50,21 @@ def _submission_embed(verification: Verification, previous_verification: Optiona
         colour=colour,
         timestamp=verification.created_at,
     )
+
     embed.set_author(name=verification.username)
+    
+    if member: 
+        embed.set_thumbnail(url=member.display_avatar.url)
+
+   
+        embed.add_field(
+            name="Account Created",
+            value=f"<t:{int(member.created_at.timestamp())}:F>",
+            inline=False,
+        )
+
+
+
     embed.add_field(name="User ID", value=f"`{verification.user_id}`", inline=True)
     embed.add_field(
         name="Type",
@@ -52,13 +72,16 @@ def _submission_embed(verification: Verification, previous_verification: Optiona
         inline=True,
     )
 
+    
+
+
 
     #### setting up the view --- previous records go here
     if previous_verification: 
-
+            
             embed.add_field(
-                name="**Previous Verification**",
-                value=None,
+                name="-----------------------------------------",
+                value="**Previous Verification**",
                 inline=False,
             )
             embed.add_field(
@@ -70,6 +93,11 @@ def _submission_embed(verification: Verification, previous_verification: Optiona
                 name="Submitted At",
                 value=f"<t:{int(previous_verification.created_at.timestamp())}:R>",
                 inline=True,
+            )
+            embed.add_field(
+                name="-----------------------------------------",
+                value="",
+                inline=False,
             )
 
 
@@ -213,20 +241,23 @@ class ReviewService:
             return None
 
         thread_name = (
-            f"verify-{verification.username[:40]}-{verification.user_id[-4:]}"
+            f"{verification.username[:40]}-{verification.user_id[-4:]}"
         )
 
         try:
             thread = await channel.create_thread(
                 name=thread_name,
-                type=discord.ChannelType.private_thread,
+                type=discord.ChannelType.public_thread,
                 auto_archive_duration=10080,  # 7 days
             )
         except discord.HTTPException as exc:
             log.error("Failed to create review thread: %s", exc)
             return None
 
-        embed = _submission_embed(verification, previous_verification)
+        ## passing memeber to submission_embed to get other info of the member
+        member = guild.get_member(int(verification.user_id))
+
+        embed = _submission_embed(verification, previous_verification, member)
         await thread.send(embed=embed, view=review_view)
 
         await self._verifications.set_thread_id(

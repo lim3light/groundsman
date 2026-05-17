@@ -9,6 +9,7 @@ from db.models import (
     ReviewMethod,
     Verification,
     VerificationStatus,
+    VerificationType,
 )
 from utils.logger import get_logger
 
@@ -229,10 +230,16 @@ class ReviewView(discord.ui.View):
 
         if value == "accept_visitor":
             status = VerificationStatus.ACCEPTED
+
             # Patch verification_type for role mapping if originally fan
-            self._verification.verification_type  # use as-is, role determined by config
+            # self._verification.verification_type
+            self._verification.verification_type = VerificationType.VISITOR
+
+              # use as-is, role determined by config
         elif value == "accept_fan":
             status = VerificationStatus.ACCEPTED
+            self._verification.verification_type = VerificationType.FAN
+
         elif value == "reject":
             status = VerificationStatus.REJECTED
         else:
