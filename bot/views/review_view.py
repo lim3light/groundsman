@@ -149,7 +149,7 @@ class AIConfirmView(discord.ui.View):
 
         label = "accepted" if status == VerificationStatus.ACCEPTED else "rejected"
         await interaction.followup.send(
-            f"**Decision recorded:** {label.upper()} — processed by {mod.mention}",
+            f"**Decision recorded:** {label.upper()}  — processed by {mod.mention}",
         )
 
 
@@ -263,6 +263,9 @@ class ReviewView(discord.ui.View):
 
         elif value == "reject":
             status = VerificationStatus.REJECTED
+
+            ### assigned role type value NONE for now
+            # assigned_role_type = VerificationType.REJECTED 
         else:
             await interaction.followup.send("Unknown decision value.", ephemeral=True)
             return
@@ -285,7 +288,7 @@ class ReviewView(discord.ui.View):
 
         label = "ACCEPTED" if status == VerificationStatus.ACCEPTED else "REJECTED"
         await interaction.followup.send(
-            f"**Decision recorded:** {label} — processed by {mod.mention}",
+            f"**Decision recorded:** {label.upper()} — processed by {mod.mention}",
         )
         log.info(
             "Manual review decision: thread=%s status=%s by=%s",

@@ -22,6 +22,7 @@ log = get_logger(__name__)
 
 COGS = [
     "bot.cogs.setup_cog",
+    "bot.cogs.review_cog",
 ]
 
 INTENTS = discord.Intents.default()
@@ -88,6 +89,9 @@ class VerificationBot(commands.Bot):
 
         # 6. Sync slash commands
         if settings.GUILD_ID:
+
+            ### dev sync adjustments -- guild id from env will sync commands instantly, gloabal sync can take hours
+
             guild_obj = discord.Object(id=settings.GUILD_ID)
             self.tree.copy_global_to(guild=guild_obj)
             await self.tree.sync(guild=guild_obj)

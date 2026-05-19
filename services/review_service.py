@@ -84,11 +84,20 @@ def _submission_embed(verification: Verification, previous_verification: Optiona
                 value="**Previous Verification**",
                 inline=False,
             )
+
             embed.add_field(
                 name="Previous Status",
-                value=f"{previous_verification.status.value.upper()} :: {previous_verification.verification_type.value.upper()}",
-                inline=True,
-            )
+                value=(
+                    f"{previous_verification.verification_type.value.upper()} :: "
+                    f"{previous_verification.status.value.upper()} -> "
+                    f"{previous_verification.final_role_type.value.upper()}"
+                    if previous_verification.final_role_type is not None
+                    else
+                    f"{previous_verification.verification_type.value.upper()} :: "
+                    f"{previous_verification.status.value.upper()}"
+                ),
+                inline=True,)
+
             embed.add_field(
                 name="Submitted At",
                 value=f"<t:{int(previous_verification.created_at.timestamp())}:R>",

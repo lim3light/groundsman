@@ -42,7 +42,7 @@ class Verification(BaseModel):
     guild_id: str
     username: str
     verification_type: VerificationType
-    final_role_type: Optional[VerificationType] = None, ### record 
+    final_role_type: Optional[VerificationType] = None ### record ### comma at end make a tuple
     answers: List[QuestionAnswer]
     status: VerificationStatus = VerificationStatus.PENDING
     thread_id: Optional[str] = None
