@@ -959,3 +959,38 @@ AttributeError: 'NoneType' object has no attribute 'value'
 2026-05-20 01:58:08 | INFO     | db.mongo_client | MongoDB connection closed.
 2026-05-20 01:58:08 | INFO     | bot.bot | Bot shut down cleanly.
 2026-05-20 01:58:08 | INFO     | main | Interrupted — shutting down.
+2026-05-23 00:12:18 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-23 00:12:18 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-23 00:12:18 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-23 00:12:18 | INFO     | bot.bot | Loaded cog: bot.cogs.review_cog
+2026-05-23 00:12:18 | INFO     | bot.bot | Slash commands synced to guild 1034845577541845082
+2026-05-23 00:12:22 | INFO     | bot.bot | Bot ready: groundsman#9975 (ID: 1499416567127998734)
+2026-05-23 00:14:47 | DEBUG    | db.guild_config_repo | Guild config upserted for guild=1034845577541845082
+2026-05-23 00:14:47 | INFO     | bot.cogs.setup_cog | remove_roles configured: guild=1034845577541845082 roles=['1504485244705702089', '1504485248463929526']
+2026-05-23 00:16:37 | INFO     | bot.views.verification_view | Modal opened: user=587951319432691726 guild=1034845577541845082 type=fan
+2026-05-23 00:16:55 | INFO     | bot.views.verification_view | Modal opened: user=587951319432691726 guild=1034845577541845082 type=fan
+2026-05-23 00:17:05 | INFO     | services.verification_service | Old record found: Previous verification document found for 587951319432691726
+2026-05-23 00:17:05 | INFO     | db.verification_repo | Verification created: user=587951319432691726 guild=1034845577541845082 type=VerificationType.FAN
+2026-05-23 00:17:05 | INFO     | services.verification_service | Submission accepted: user=587951319432691726 guild=1034845577541845082 type=fan
+2026-05-23 00:17:07 | INFO     | services.review_service | Review thread created: thread=1507454777418711102 user=587951319432691726
+2026-05-23 00:17:08 | INFO     | bot.modals.verification_modal | Modal submitted: user=587951319432691726 thread=1507454777418711102 type=fan
+2026-05-23 00:17:23 | INFO     | db.verification_repo | Verification resolved: thread=1507454777418711102 status=accepted by=zascare method=manual
+2026-05-23 00:17:23 | INFO     | services.review_service | Role 'test-visitor' assigned to member 587951319432691726
+2026-05-23 00:17:24 | INFO     | services.review_service | Stripped 2 holding role(s) from member 587951319432691726: ['newrole1', 'newrole2']
+2026-05-23 00:17:24 | INFO     | services.review_service | Verification finalized: user=587951319432691726 status=accepted method=manual by=zascare
+2026-05-23 00:17:25 | INFO     | bot.views.review_view | Manual review decision: thread=1507454777418711102 status=accepted by=zascare
+2026-05-23 00:19:21 | INFO     | bot.views.verification_view | Modal opened: user=587951319432691726 guild=1034845577541845082 type=fan
+2026-05-23 00:19:33 | INFO     | services.verification_service | Old record found: Previous verification document found for 587951319432691726
+2026-05-23 00:19:33 | INFO     | db.verification_repo | Verification created: user=587951319432691726 guild=1034845577541845082 type=VerificationType.FAN
+2026-05-23 00:19:33 | INFO     | services.verification_service | Submission accepted: user=587951319432691726 guild=1034845577541845082 type=fan
+2026-05-23 00:19:35 | INFO     | services.review_service | Review thread created: thread=1507455398582423552 user=587951319432691726
+2026-05-23 00:19:35 | INFO     | bot.modals.verification_modal | Modal submitted: user=587951319432691726 thread=1507455398582423552 type=fan
+2026-05-23 00:19:44 | DEBUG    | ai.openrouter_client | Calling OpenRouter: model=openai/gpt-oss-120b:free type=fan
+2026-05-23 00:19:56 | INFO     | ai.openrouter_client | LLM analysis complete: recommendation=reject confidence=0.97
+2026-05-23 00:20:10 | INFO     | db.verification_repo | Verification resolved: thread=1507455398582423552 status=accepted by=zascare method=manual
+2026-05-23 00:20:10 | INFO     | services.review_service | Role 'test-fan' assigned to member 587951319432691726
+2026-05-23 00:20:11 | INFO     | services.review_service | Stripped 1 holding role(s) from member 587951319432691726: ['newrole1']
+2026-05-23 00:20:11 | INFO     | services.review_service | Verification finalized: user=587951319432691726 status=accepted method=manual by=zascare
+2026-05-23 00:21:27 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-23 00:21:27 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-23 00:21:27 | INFO     | main | Interrupted — shutting down.

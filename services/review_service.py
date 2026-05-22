@@ -392,9 +392,11 @@ class ReviewService:
         guild: discord.Guild,
         member: Optional[discord.Member],
         status: VerificationStatus,
-        verification_type: VerificationType,
+        verification_type: Optional[VerificationType],
         config: GuildConfig,
     ) -> None:
+
+
         if member is None:
             return
 
@@ -406,17 +408,58 @@ class ReviewService:
 
         if not role_id:
             log.warning(
-                "No role configured for status=%s type=%s", status.value, verification_type.value
+                "No role configured for status=%s type=%s",
+                status.value,
+                verification_type.value if verification_type else "none",  # fix: was crashing on reject
             )
-            return
 
-        role = guild.get_role(int(role_id))
-        if role is None:
-            log.error("Role %s not found in guild %s", role_id, guild.id)
-            return
+            
+        #### strip roles
+        else:
+            role = guild.get_role(int(role_id))
+            if role is None:
+                log.error("Role %s not found in guild %s", role_id, guild.id)
+            else:
+                await member.add_roles(role, reason=f"Verification {status.value}")
+                log.info("Role '%s' assigned to member %s", role.name, member.id)
+    
+        #  Strip holding roles 
+        if config.roles_to_remove:
+            roles_to_strip = [
+                r for rid in config.roles_to_remove
+                if (r := guild.get_role(int(rid))) is not None
+                and r in member.roles
+            ]
+            if roles_to_strip:
+                await member.remove_roles(
+                    *roles_to_strip,
+                    reason=f"Verification completed ({status.value}) — holding roles stripped",
+                )
+                log.info(
+                    "Stripped %d holding role(s) from member %s: %s",
+                    len(roles_to_strip),
+                    member.id,
+                    [r.name for r in roles_to_strip],
+                )
+    
+    
+            ########## configuring STRIP ROLES
 
-        await member.add_roles(role, reason=f"Verification {status.value}")
-        log.info("Role '%s' assigned to member %s", role.name, member.id)
+        
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
     async def _post_log(
         self,

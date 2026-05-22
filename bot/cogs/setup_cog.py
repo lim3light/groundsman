@@ -111,6 +111,54 @@ class SetupCog(commands.Cog, name="Setup"):
             ephemeral=True,
         )
 
+
+    #### remove roles on accept/reject
+
+    @configure_group.command(
+    name="remove_roles",
+    description="Roles to strip from a user when any verification completes",
+    )
+    @app_commands.describe(
+        role1="Role to remove on verification completion",
+        role2="Second role (optional)",
+        role3="Third role (optional)",
+        role4="Fourth role (optional)",
+        role5="Fifth role (optional)",
+    )
+    async def configure_remove_roles(
+        self,
+        interaction: discord.Interaction,
+        role1: discord.Role,
+        role2: Optional[discord.Role] = None,
+        role3: Optional[discord.Role] = None,
+        role4: Optional[discord.Role] = None,
+        role5: Optional[discord.Role] = None,
+    ) -> None:
+        await interaction.response.defer(ephemeral=True)
+
+        roles = [r for r in (role1, role2, role3, role4, role5) if r is not None]
+        role_ids = [str(r.id) for r in roles]
+
+        config = await self.bot.guild_config_repo.get(str(interaction.guild.id))
+        config.roles_to_remove = role_ids
+        await self.bot.guild_config_repo.upsert(config)
+
+        role_mentions = " ".join(r.mention for r in roles)
+        await interaction.followup.send(
+            f"Roles to remove on verification completion set:\n{role_mentions}",
+            ephemeral=True,
+        )
+        log.info(
+            "remove_roles configured: guild=%s roles=%s",
+            interaction.guild.id,
+            role_ids,
+        )
+
+
+
+
+    ### channel and other config
+
     @configure_group.command(name="channels", description="Set mod-review, log, and welcome channels")
     @app_commands.describe(
         mod_review="Channel where review threads will be created",
@@ -281,6 +329,8 @@ class SetupCog(commands.Cog, name="Setup"):
             f"Word limits updated: min={minimum}, max={maximum}",
             ephemeral=True,
         )
+
+### setup for cogs
 
 
 async def setup(bot: VerificationBot) -> None:

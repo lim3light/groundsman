@@ -10,8 +10,14 @@ All notable changes to the Verification Bot will be documented here.
 
 Use this section for every merge or local change worth remembering; roll entries into a versioned block when you tag a release.
 
+### 2026-05-20
+- Added `/configure remove_roles` command — up to 5 holding roles (e.g. "Unverified") 
+  that are stripped from a member on any verification finalization (accept or reject).
+- `GuildConfig.roles_to_remove` persisted per guild in MongoDB.
+- Removal is idempotent: roles the member doesn't currently hold are skipped silently
+
 ### 2026-05-20 
-- Added commands for manually triggernig review of user verification process (fallback in case bot goes down) view buttons are in memory and need bot running with registered view. ReviewView is not a persistent view - created per thread with specific verification data injected via submit. 
+- Added commands for manual review of user verification (fallback in case bot goes down) view buttons are in memory and need bot running with registered view. ReviewView is not a persistent view - created per thread with specific verification data injected via submit. 
 - UI changes: Review View now shows `applied as :: Status -> Role give`
 - Making button persistent is for later. 
 

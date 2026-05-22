@@ -46,6 +46,7 @@ class VerificationService:
         # 1. Duplicate guard
         existing = await self._repo.get_pending(user_id, guild_id)
         if existing:
+            log.info(f"Submission dismissed: {user_id} already has a pending verification.")
             return (
                 False,
                 "You already have a pending verification. "
@@ -60,7 +61,7 @@ class VerificationService:
         previous_verification = await self._repo.get_latest_verification(user_id, guild_id)
         
         if previous_verification: 
-            log.info(f"Previous verification found for {user_id}")
+            log.info(f"Old record found: Previous verification document found for {user_id}")
 
 
         # 2. Select the correct question set
