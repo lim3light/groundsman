@@ -16,6 +16,9 @@ Use this section for every merge or local change worth remembering; roll entries
 - `GuildConfig.roles_to_remove` persisted per guild in MongoDB.
 - Removal is idempotent: roles the member doesn't currently hold are skipped silently
 
+- Added per-guild OpenRouter API key rotation via `/configure openrouter_keys` (1–5 keys).
+- Requests rotate round-robin through guild keys; falls back to env key if none configured.
+
 ### 2026-05-20 
 - Added commands for manual review of user verification (fallback in case bot goes down) view buttons are in memory and need bot running with registered view. ReviewView is not a persistent view - created per thread with specific verification data injected via submit. 
 - UI changes: Review View now shows `applied as :: Status -> Role give`

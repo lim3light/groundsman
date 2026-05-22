@@ -1,6 +1,6 @@
 import asyncio
 import json
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 import httpx
 
@@ -106,16 +106,36 @@ class OpenRouterClient:
             },
             timeout=settings.OPENROUTER_TIMEOUT,
         )
+        self._counters: dict[str, int] = {} ### counters 
+
+        #### rotate keys in guild ----- MAKE USE OF THEM FREE KEYS
+    def _pick_key(self, guild_id: str, guild_keys: List[str]) -> Tuple[str, str]:
+        """Round-robin across guild keys; fall back to env key. Returns (key, label)."""
+        if not guild_keys:
+            return settings.OPENROUTER_API_KEY, "env"
+        idx = self._counters.get(guild_id, 0)
+        self._counters[guild_id] = (idx + 1) % len(guild_keys)
+        return guild_keys[idx], f"guild_key_{idx + 1}"
+
+
 
     async def analyze_verification(
         self,
         verification_type: VerificationType,
         answers: List[QuestionAnswer],
+        guild_id: str = "",
+        guild_keys: Optional[List[str]] = None,
     ) -> LLMAnalysis:
         """
         Send verification answers to the LLM and return a structured analysis.
         Raises RuntimeError if the response is unparseable or times out.
         """
+
+        ### adding option to pick key form the list of them 
+
+
+        key, key_label = self._pick_key(guild_id, guild_keys or []) ## key label for logs and debugging
+
         user_prompt = _build_user_prompt(verification_type, answers)
 
         payload = {
@@ -128,18 +148,34 @@ class OpenRouterClient:
             "max_tokens": 512,
         }
 
+
         log.debug(
-            "Calling OpenRouter: model=%s type=%s",
+            "Calling OpenRouter: model=%s type=%s guild=%s key=%s",
             settings.OPENROUTER_MODEL,
             verification_type.value,
+            guild_id,
+            key_label,   # logs "guild_key_1", "guild_key_2", or "env"
         )
-
+        # print("Calling OpenRouter: model=%s type=%s guild=%s key=%s",
+        #     settings.OPENROUTER_MODEL,
+        #     verification_type.value,
+        #     guild_id,
+        #     key_label,   # logs "guild_key_1", "guild_key_2", or "env"
+        # )
+        # print(key)
         try:
             response = await asyncio.wait_for(
-                self._http.post("/chat/completions", json=payload),
+                self._http.post(
+                    "/chat/completions",
+                    json=payload,
+                    headers={"Authorization": f"Bearer {key}"},  # overrides client-level header
+                ),
                 timeout=settings.OPENROUTER_TIMEOUT,
             )
             response.raise_for_status()
+
+
+
         except asyncio.TimeoutError:
             log.error("OpenRouter request timed out after %ds", settings.OPENROUTER_TIMEOUT)
             raise RuntimeError("AI analysis timed out. Please use manual review.")
@@ -151,7 +187,8 @@ class OpenRouterClient:
             raise RuntimeError("Could not reach AI service. Please use manual review.")
 
         data = response.json()
-        raw_content: str = data["choices"][0]["message"]["content"]
+        raw_content: str = data["choices"][0]["message"]["content"] ## raw data parsing
+
 
         try:
             analysis = _parse_and_validate(raw_content)

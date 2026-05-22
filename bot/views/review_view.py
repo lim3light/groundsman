@@ -192,10 +192,17 @@ class ReviewView(discord.ui.View):
         await interaction.response.defer(thinking=True)
 
         try:
+            # analysis = await self._openrouter.analyze_verification(
+            #     verification_type=self._verification.verification_type,
+            #     answers=self._verification.answers,
+            # )
             analysis = await self._openrouter.analyze_verification(
                 verification_type=self._verification.verification_type,
                 answers=self._verification.answers,
+                guild_id=self._verification.guild_id,
+                guild_keys=self._config.openrouter_keys,
             )
+
         except RuntimeError as exc:
             await interaction.followup.send(
                 f"**AI Analysis failed:** {exc}\nPlease use Manual Review.",

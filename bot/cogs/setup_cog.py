@@ -155,6 +155,42 @@ class SetupCog(commands.Cog, name="Setup"):
         )
 
 
+    ################## open router key addition
+
+    @configure_group.command(name="openrouter_keys",
+    description="Set up to 5 OpenRouter API keys for this guild (round-robin rotation)",
+    )
+    @app_commands.describe(
+        key1="Primary OpenRouter API key",
+        key2="Second key (optional)",
+        key3="Third key (optional)",
+        key4="Fourth key (optional)",
+        key5="Fifth key (optional)",
+    )
+    async def configure_openrouter_keys(
+        self,
+        interaction: discord.Interaction,
+        key1: str,
+        key2: Optional[str] = None,
+        key3: Optional[str] = None,
+        key4: Optional[str] = None,
+        key5: Optional[str] = None,
+    ) -> None:
+        await interaction.response.defer(ephemeral=True)
+
+        keys = [k for k in [key1, key2, key3, key4, key5] if k]
+
+        config = await self.bot.guild_config_repo.get(str(interaction.guild.id))
+        config.openrouter_keys = keys
+        await self.bot.guild_config_repo.upsert(config)
+
+        await interaction.followup.send(
+            f"{len(keys)} OpenRouter key(s) saved. Requests will rotate through them.",
+            ephemeral=True,
+        )
+        log.info("OpenRouter keys updated: guild=%s count=%d", interaction.guild.id, len(keys))
+
+
 
 
     ### channel and other config

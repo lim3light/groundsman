@@ -59,7 +59,8 @@ class GuildConfig(BaseModel):
     guild_id: str
     visitor_questions: List[str] = Field(default_factory=list)
     fan_questions: List[str] = Field(default_factory=list)
-    roles_to_remove: List[str] = Field(default_factory=list)
+    openrouter_keys: List[str] = Field(default_factory=list) ### adding list to store guild wise open router keys
+    roles_to_remove: List[str] = Field(default_factory=list) ### roles to be removed
     visitor_role_id: Optional[str] = None
     fan_role_id: Optional[str] = None
     rejected_role_id: Optional[str] = None

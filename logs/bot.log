@@ -994,3 +994,130 @@ AttributeError: 'NoneType' object has no attribute 'value'
 2026-05-23 00:21:27 | INFO     | db.mongo_client | MongoDB connection closed.
 2026-05-23 00:21:27 | INFO     | bot.bot | Bot shut down cleanly.
 2026-05-23 00:21:27 | INFO     | main | Interrupted — shutting down.
+2026-05-23 01:30:53 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-23 01:30:53 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-23 01:30:53 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-23 01:30:53 | INFO     | bot.bot | Loaded cog: bot.cogs.review_cog
+2026-05-23 01:30:53 | INFO     | bot.bot | Slash commands synced to guild 1034845577541845082
+2026-05-23 01:30:57 | INFO     | bot.bot | Bot ready: groundsman#9975 (ID: 1499416567127998734)
+2026-05-23 01:36:57 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-23 01:36:57 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-23 01:36:57 | INFO     | main | Interrupted — shutting down.
+2026-05-23 01:42:20 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-23 01:42:20 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-23 01:42:20 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-23 01:42:20 | INFO     | bot.bot | Loaded cog: bot.cogs.review_cog
+2026-05-23 01:42:21 | INFO     | bot.bot | Slash commands synced to guild 1034845577541845082
+2026-05-23 01:42:24 | INFO     | bot.bot | Bot ready: groundsman#9975 (ID: 1499416567127998734)
+2026-05-23 01:43:01 | DEBUG    | db.guild_config_repo | Guild config upserted for guild=1034845577541845082
+2026-05-23 01:43:02 | INFO     | bot.cogs.setup_cog | OpenRouter keys updated: guild=1034845577541845082 count=2
+2026-05-23 01:43:38 | INFO     | bot.views.verification_view | Modal opened: user=587951319432691726 guild=1034845577541845082 type=fan
+2026-05-23 01:43:48 | INFO     | services.verification_service | Old record found: Previous verification document found for 587951319432691726
+2026-05-23 01:43:48 | INFO     | db.verification_repo | Verification created: user=587951319432691726 guild=1034845577541845082 type=VerificationType.FAN
+2026-05-23 01:43:48 | INFO     | services.verification_service | Submission accepted: user=587951319432691726 guild=1034845577541845082 type=fan
+2026-05-23 01:43:49 | INFO     | services.review_service | Review thread created: thread=1507476599300423813 user=587951319432691726
+2026-05-23 01:43:50 | INFO     | bot.modals.verification_modal | Modal submitted: user=587951319432691726 thread=1507476599300423813 type=fan
+2026-05-23 01:43:56 | DEBUG    | ai.openrouter_client | Calling OpenRouter: model=openai/gpt-oss-120b:free type=fan guild= key=env
+2026-05-23 01:44:16 | INFO     | ai.openrouter_client | LLM analysis complete: recommendation=reject confidence=0.97
+2026-05-23 01:45:30 | INFO     | db.verification_repo | Verification resolved: thread=1507476599300423813 status=rejected by=zascare method=llm
+2026-05-23 01:45:31 | INFO     | services.review_service | Role 'test-reject' assigned to member 587951319432691726
+2026-05-23 01:45:31 | INFO     | services.review_service | Verification finalized: user=587951319432691726 status=rejected method=llm by=zascare
+2026-05-23 01:46:15 | INFO     | bot.views.verification_view | Modal opened: user=587951319432691726 guild=1034845577541845082 type=visitor
+2026-05-23 01:46:28 | INFO     | bot.views.verification_view | Modal opened: user=587951319432691726 guild=1034845577541845082 type=fan
+2026-05-23 01:46:48 | INFO     | services.verification_service | Old record found: Previous verification document found for 587951319432691726
+2026-05-23 01:46:48 | INFO     | db.verification_repo | Verification created: user=587951319432691726 guild=1034845577541845082 type=VerificationType.FAN
+2026-05-23 01:46:48 | INFO     | services.verification_service | Submission accepted: user=587951319432691726 guild=1034845577541845082 type=fan
+2026-05-23 01:46:49 | INFO     | services.review_service | Review thread created: thread=1507477355164078120 user=587951319432691726
+2026-05-23 01:46:50 | INFO     | bot.modals.verification_modal | Modal submitted: user=587951319432691726 thread=1507477355164078120 type=fan
+2026-05-23 01:46:55 | DEBUG    | ai.openrouter_client | Calling OpenRouter: model=openai/gpt-oss-120b:free type=fan guild= key=env
+2026-05-23 01:47:09 | INFO     | ai.openrouter_client | LLM analysis complete: recommendation=reject confidence=0.97
+2026-05-23 01:47:17 | INFO     | db.verification_repo | Verification resolved: thread=1507477355164078120 status=rejected by=zascare method=manual
+2026-05-23 01:47:19 | INFO     | services.review_service | Role 'test-reject' assigned to member 587951319432691726
+2026-05-23 01:47:19 | INFO     | services.review_service | Verification finalized: user=587951319432691726 status=rejected method=manual by=zascare
+2026-05-23 01:47:24 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-23 01:47:24 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-23 01:47:24 | INFO     | main | Interrupted — shutting down.
+2026-05-23 01:47:30 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-23 01:47:30 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-23 01:47:30 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-23 01:47:30 | INFO     | bot.bot | Loaded cog: bot.cogs.review_cog
+2026-05-23 01:47:31 | INFO     | bot.bot | Slash commands synced to guild 1034845577541845082
+2026-05-23 01:47:33 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-23 01:47:33 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-23 01:47:33 | INFO     | main | Interrupted — shutting down.
+2026-05-23 01:47:46 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-23 01:47:46 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-23 01:47:46 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-23 01:47:46 | INFO     | bot.bot | Loaded cog: bot.cogs.review_cog
+2026-05-23 01:48:03 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-23 01:48:03 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-23 01:48:03 | INFO     | main | Interrupted — shutting down.
+2026-05-23 01:48:09 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-23 01:48:09 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-23 01:48:09 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-23 01:48:09 | INFO     | bot.bot | Loaded cog: bot.cogs.review_cog
+2026-05-23 01:48:36 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-23 01:48:36 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-23 01:48:36 | INFO     | main | Interrupted — shutting down.
+2026-05-23 01:48:42 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-23 01:48:42 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-23 01:48:42 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-23 01:48:42 | INFO     | bot.bot | Loaded cog: bot.cogs.review_cog
+2026-05-23 01:49:28 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-23 01:49:28 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-23 01:49:28 | INFO     | main | Interrupted — shutting down.
+2026-05-23 01:49:37 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-23 01:49:37 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-23 01:49:37 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-23 01:49:37 | INFO     | bot.bot | Loaded cog: bot.cogs.review_cog
+2026-05-23 01:49:37 | INFO     | bot.bot | Slash commands synced to guild 1034845577541845082
+2026-05-23 01:49:40 | INFO     | bot.bot | Bot ready: groundsman#9975 (ID: 1499416567127998734)
+2026-05-23 01:49:45 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-23 01:49:45 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-23 01:49:45 | INFO     | main | Interrupted — shutting down.
+2026-05-23 01:50:04 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-23 01:50:04 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-23 01:50:04 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-23 01:50:04 | INFO     | bot.bot | Loaded cog: bot.cogs.review_cog
+2026-05-23 01:50:13 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-23 01:50:13 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-23 01:50:13 | INFO     | main | Interrupted — shutting down.
+2026-05-23 01:50:32 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-23 01:50:32 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-23 01:50:32 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-23 01:50:32 | INFO     | bot.bot | Loaded cog: bot.cogs.review_cog
+2026-05-23 01:50:45 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-23 01:50:45 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-23 01:50:45 | INFO     | main | Interrupted — shutting down.
+2026-05-23 01:54:19 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-23 01:54:19 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-23 01:54:19 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-23 01:54:19 | INFO     | bot.bot | Loaded cog: bot.cogs.review_cog
+2026-05-23 01:54:19 | INFO     | bot.bot | Slash commands synced to guild 1034845577541845082
+2026-05-23 01:54:22 | INFO     | bot.bot | Bot ready: groundsman#9975 (ID: 1499416567127998734)
+2026-05-23 01:54:38 | INFO     | bot.views.verification_view | Modal opened: user=587951319432691726 guild=1034845577541845082 type=fan
+2026-05-23 01:54:52 | INFO     | services.verification_service | Old record found: Previous verification document found for 587951319432691726
+2026-05-23 01:54:53 | INFO     | db.verification_repo | Verification created: user=587951319432691726 guild=1034845577541845082 type=VerificationType.FAN
+2026-05-23 01:54:53 | INFO     | services.verification_service | Submission accepted: user=587951319432691726 guild=1034845577541845082 type=fan
+2026-05-23 01:54:54 | INFO     | services.review_service | Review thread created: thread=1507479386193137706 user=587951319432691726
+2026-05-23 01:54:55 | INFO     | bot.modals.verification_modal | Modal submitted: user=587951319432691726 thread=1507479386193137706 type=fan
+2026-05-23 01:54:59 | DEBUG    | ai.openrouter_client | Calling OpenRouter: model=openai/gpt-oss-120b:free type=fan guild=1034845577541845082 key=guild_key_1
+2026-05-23 01:55:11 | INFO     | ai.openrouter_client | LLM analysis complete: recommendation=reject confidence=0.97
+2026-05-23 01:55:16 | INFO     | db.verification_repo | Verification resolved: thread=1507479386193137706 status=rejected by=zascare method=llm
+2026-05-23 01:55:16 | INFO     | services.review_service | Role 'test-reject' assigned to member 587951319432691726
+2026-05-23 01:55:16 | INFO     | services.review_service | Verification finalized: user=587951319432691726 status=rejected method=llm by=zascare
+2026-05-23 01:55:42 | INFO     | bot.views.verification_view | Modal opened: user=587951319432691726 guild=1034845577541845082 type=fan
+2026-05-23 01:55:46 | INFO     | bot.views.verification_view | Modal opened: user=587951319432691726 guild=1034845577541845082 type=visitor
+2026-05-23 01:56:00 | INFO     | services.verification_service | Old record found: Previous verification document found for 587951319432691726
+2026-05-23 01:56:00 | INFO     | db.verification_repo | Verification created: user=587951319432691726 guild=1034845577541845082 type=VerificationType.VISITOR
+2026-05-23 01:56:00 | INFO     | services.verification_service | Submission accepted: user=587951319432691726 guild=1034845577541845082 type=visitor
+2026-05-23 01:56:01 | INFO     | services.review_service | Review thread created: thread=1507479668360745080 user=587951319432691726
+2026-05-23 01:56:02 | INFO     | bot.modals.verification_modal | Modal submitted: user=587951319432691726 thread=1507479668360745080 type=visitor
+2026-05-23 01:56:12 | DEBUG    | ai.openrouter_client | Calling OpenRouter: model=openai/gpt-oss-120b:free type=visitor guild=1034845577541845082 key=guild_key_2
+2026-05-23 01:56:24 | INFO     | ai.openrouter_client | LLM analysis complete: recommendation=reject confidence=0.99
+2026-05-23 01:56:29 | INFO     | db.verification_repo | Verification resolved: thread=1507479668360745080 status=rejected by=zascare method=llm
+2026-05-23 01:56:29 | INFO     | services.review_service | Role 'test-reject' assigned to member 587951319432691726
+2026-05-23 01:56:30 | INFO     | services.review_service | Verification finalized: user=587951319432691726 status=rejected method=llm by=zascare
+2026-05-23 01:56:48 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-23 01:56:48 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-23 01:56:48 | INFO     | main | Interrupted — shutting down.
