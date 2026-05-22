@@ -1121,3 +1121,52 @@ AttributeError: 'NoneType' object has no attribute 'value'
 2026-05-23 01:56:48 | INFO     | db.mongo_client | MongoDB connection closed.
 2026-05-23 01:56:48 | INFO     | bot.bot | Bot shut down cleanly.
 2026-05-23 01:56:48 | INFO     | main | Interrupted — shutting down.
+2026-05-23 03:37:57 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-23 03:37:57 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-23 03:37:57 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-23 03:37:57 | INFO     | bot.bot | Loaded cog: bot.cogs.review_cog
+2026-05-23 03:37:58 | INFO     | bot.bot | Slash commands synced to guild 1034845577541845082
+2026-05-23 03:38:01 | INFO     | bot.bot | Bot ready: groundsman#9975 (ID: 1499416567127998734)
+2026-05-23 03:38:52 | DEBUG    | db.guild_config_repo | Guild config upserted for guild=1034845577541845082
+2026-05-23 03:39:26 | DEBUG    | db.guild_config_repo | Guild config upserted for guild=1034845577541845082
+2026-05-23 03:41:02 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-23 03:41:02 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-23 03:41:02 | INFO     | main | Interrupted — shutting down.
+2026-05-23 03:41:07 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-23 03:41:07 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-23 03:41:07 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-23 03:41:07 | INFO     | bot.bot | Loaded cog: bot.cogs.review_cog
+2026-05-23 03:41:08 | INFO     | bot.bot | Slash commands synced to guild 1034845577541845082
+2026-05-23 03:41:11 | INFO     | bot.bot | Bot ready: groundsman#9975 (ID: 1499416567127998734)
+2026-05-23 03:41:19 | INFO     | bot.views.verification_view | Modal opened: user=587951319432691726 guild=1034845577541845082 type=fan
+2026-05-23 03:41:32 | INFO     | services.verification_service | Old record found: Previous verification document found for 587951319432691726
+2026-05-23 03:41:32 | ERROR    | bot.modals.verification_modal | Modal error for user=587951319432691726: not enough values to unpack (expected 4, got 3)
+Traceback (most recent call last):
+  File "/home/sahil/anaconda3/envs/discord/lib/python3.8/site-packages/discord/ui/modal.py", line 188, in _scheduled_task
+    await self.on_submit(interaction)
+  File "/home/sahil/Documents/z/groundsman/bot/modals/verification_modal.py", line 92, in on_submit
+    success, error_msg, verification, previous_verification = await self._verification_service.submit(
+ValueError: not enough values to unpack (expected 4, got 3)
+2026-05-23 03:41:55 | INFO     | bot.views.verification_view | Modal opened: user=587951319432691726 guild=1034845577541845082 type=fan
+2026-05-23 03:42:32 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-23 03:42:32 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-23 03:42:32 | INFO     | main | Interrupted — shutting down.
+2026-05-23 03:42:37 | DEBUG    | db.mongo_client | MongoDB indexes verified.
+2026-05-23 03:42:37 | INFO     | db.mongo_client | MongoDB connected: db=groundsman-rmcp
+2026-05-23 03:42:37 | INFO     | bot.bot | Loaded cog: bot.cogs.setup_cog
+2026-05-23 03:42:37 | INFO     | bot.bot | Loaded cog: bot.cogs.review_cog
+2026-05-23 03:42:38 | INFO     | bot.bot | Slash commands synced to guild 1034845577541845082
+2026-05-23 03:42:41 | INFO     | bot.bot | Bot ready: groundsman#9975 (ID: 1499416567127998734)
+2026-05-23 03:42:46 | INFO     | bot.views.verification_view | Modal opened: user=587951319432691726 guild=1034845577541845082 type=fan
+2026-05-23 03:42:56 | INFO     | services.verification_service | Old record found: Previous verification document found for 587951319432691726
+2026-05-23 03:42:56 | INFO     | db.verification_repo | Verification created: user=587951319432691726 guild=1034845577541845082 type=VerificationType.FAN
+2026-05-23 03:42:56 | INFO     | services.verification_service | Submission accepted: user=587951319432691726 guild=1034845577541845082 type=fan
+2026-05-23 03:42:58 | INFO     | services.review_service | Review thread created: thread=1507506578620940419 user=587951319432691726
+2026-05-23 03:42:58 | INFO     | bot.modals.verification_modal | Modal submitted: user=587951319432691726 thread=1507506578620940419 type=fan
+2026-05-23 03:43:07 | INFO     | db.verification_repo | Verification resolved: thread=1507506578620940419 status=accepted by=zascare method=manual
+2026-05-23 03:43:08 | INFO     | services.review_service | Role 'test-fan' assigned to member 587951319432691726
+2026-05-23 03:43:08 | INFO     | services.review_service | Verification finalized: user=587951319432691726 status=accepted method=manual by=zascare
+2026-05-23 03:43:08 | INFO     | bot.cogs.review_cog | review accept_fan: thread=1507506578620940419 user=587951319432691726 by=zascare
+2026-05-23 03:43:34 | INFO     | db.mongo_client | MongoDB connection closed.
+2026-05-23 03:43:34 | INFO     | bot.bot | Bot shut down cleanly.
+2026-05-23 03:43:34 | INFO     | main | Interrupted — shutting down.

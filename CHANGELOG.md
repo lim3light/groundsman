@@ -19,6 +19,9 @@ Use this section for every merge or local change worth remembering; roll entries
 - Added per-guild OpenRouter API key rotation via `/configure openrouter_keys` (1–5 keys).
 - Requests rotate round-robin through guild keys; falls back to env key if none configured.
 
+- Made all setup cog commands followup messages non-ephemeral
+
+
 ### 2026-05-20 
 - Added commands for manual review of user verification (fallback in case bot goes down) view buttons are in memory and need bot running with registered view. ReviewView is not a persistent view - created per thread with specific verification data injected via submit. 
 - UI changes: Review View now shows `applied as :: Status -> Role give`

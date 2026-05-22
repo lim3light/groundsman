@@ -31,13 +31,13 @@ class SetupCog(commands.Cog, name="Setup"):
     @app_commands.guild_only()
     @app_commands.default_permissions(administrator=True)
     async def setup_verification(self, interaction: discord.Interaction) -> None:
-        await interaction.response.defer(ephemeral=True, thinking=True)
+        await interaction.response.defer(thinking=True)
 
         guild = interaction.guild
         channel = interaction.channel
 
         if not isinstance(channel, discord.TextChannel):
-            await interaction.followup.send("Run this in a text channel.", ephemeral=True)
+            await interaction.followup.send("Run this in a text channel.")
             return
 
         config = await self.bot.guild_config_repo.get(str(guild.id))
@@ -66,7 +66,6 @@ class SetupCog(commands.Cog, name="Setup"):
         await interaction.followup.send(
             f"Verification message posted in {channel.mention}. "
             f"Message ID: `{msg.id}`",
-            ephemeral=True,
         )
         log.info(
             "Verification message set up: guild=%s channel=%s message=%s",
@@ -97,7 +96,7 @@ class SetupCog(commands.Cog, name="Setup"):
         fan_role: discord.Role,
         rejected_role: discord.Role,
     ) -> None:
-        await interaction.response.defer(ephemeral=True)
+        await interaction.response.defer()
         config = await self.bot.guild_config_repo.get(str(interaction.guild.id))
         config.visitor_role_id = str(visitor_role.id)
         config.fan_role_id = str(fan_role.id)
@@ -108,7 +107,6 @@ class SetupCog(commands.Cog, name="Setup"):
             f"• Visitor: {visitor_role.mention}\n"
             f"• Fan: {fan_role.mention}\n"
             f"• Rejected: {rejected_role.mention}",
-            ephemeral=True,
         )
 
 
@@ -134,7 +132,7 @@ class SetupCog(commands.Cog, name="Setup"):
         role4: Optional[discord.Role] = None,
         role5: Optional[discord.Role] = None,
     ) -> None:
-        await interaction.response.defer(ephemeral=True)
+        await interaction.response.defer()
 
         roles = [r for r in (role1, role2, role3, role4, role5) if r is not None]
         role_ids = [str(r.id) for r in roles]
@@ -146,7 +144,6 @@ class SetupCog(commands.Cog, name="Setup"):
         role_mentions = " ".join(r.mention for r in roles)
         await interaction.followup.send(
             f"Roles to remove on verification completion set:\n{role_mentions}",
-            ephemeral=True,
         )
         log.info(
             "remove_roles configured: guild=%s roles=%s",
@@ -176,7 +173,7 @@ class SetupCog(commands.Cog, name="Setup"):
         key4: Optional[str] = None,
         key5: Optional[str] = None,
     ) -> None:
-        await interaction.response.defer(ephemeral=True)
+        await interaction.response.defer()
 
         keys = [k for k in [key1, key2, key3, key4, key5] if k]
 
@@ -186,7 +183,6 @@ class SetupCog(commands.Cog, name="Setup"):
 
         await interaction.followup.send(
             f"{len(keys)} OpenRouter key(s) saved. Requests will rotate through them.",
-            ephemeral=True,
         )
         log.info("OpenRouter keys updated: guild=%s count=%d", interaction.guild.id, len(keys))
 
@@ -208,7 +204,7 @@ class SetupCog(commands.Cog, name="Setup"):
         log_channel: discord.TextChannel,
         welcome_channel: discord.TextChannel,
     ) -> None:
-        await interaction.response.defer(ephemeral=True)
+        await interaction.response.defer()
         config = await self.bot.guild_config_repo.get(str(interaction.guild.id))
         config.mod_review_channel_id = str(mod_review.id)
         config.log_channel_id = str(log_channel.id)
@@ -219,7 +215,6 @@ class SetupCog(commands.Cog, name="Setup"):
             f"• Mod Review: {mod_review.mention}\n"
             f"• Log: {log_channel.mention}\n"
             f"• Welcome: {welcome_channel.mention}",
-            ephemeral=True,
         )
 
     ########### adding questions for visitors and fans ###########
@@ -244,7 +239,7 @@ class SetupCog(commands.Cog, name="Setup"):
         q5: Optional[str] = None,
     ) -> None: ## look up if this is correct
 
-        await interaction.response.defer(ephemeral=True)
+        await interaction.response.defer()
 
         questions = [q1, q2, q3]
 
@@ -278,7 +273,6 @@ class SetupCog(commands.Cog, name="Setup"):
 
         await interaction.followup.send(
         "Fan questions updated successfully.",
-        ephemeral=True,
         )
 
 
@@ -303,7 +297,7 @@ class SetupCog(commands.Cog, name="Setup"):
         q5: Optional[str] = None,
     ) -> None: ## look up if this is correct
 
-        await interaction.response.defer(ephemeral=True)
+        await interaction.response.defer()
         questions = [q1, q2, q3]
 
         if q4: 
@@ -331,7 +325,6 @@ class SetupCog(commands.Cog, name="Setup"):
 
         await interaction.followup.send( ## not response.send_ --- defer'd interaction
         "Visitor questions updated successfully.",
-        ephemeral=True,
         )
 
 
@@ -350,11 +343,10 @@ class SetupCog(commands.Cog, name="Setup"):
         minimum: int,
         maximum: int,
     ) -> None:
-        await interaction.response.defer(ephemeral=True)
+        await interaction.response.defer()
         if minimum < 1 or maximum < minimum:
             await interaction.followup.send(
                 "Invalid limits: minimum must be >= 1 and maximum must be >= minimum.",
-                ephemeral=True,
             )
             return
         config = await self.bot.guild_config_repo.get(str(interaction.guild.id))
@@ -363,7 +355,6 @@ class SetupCog(commands.Cog, name="Setup"):
         await self.bot.guild_config_repo.upsert(config)
         await interaction.followup.send(
             f"Word limits updated: min={minimum}, max={maximum}",
-            ephemeral=True,
         )
 
 ### setup for cogs

@@ -61,22 +61,20 @@ class ReviewCog(commands.Cog, name="Review"):
         thread = interaction.channel
         print("this is thread ---", thread, thread.id)
         if not isinstance(thread, discord.Thread):
-            await interaction.followup.send("Must be run inside a review thread.", ephemeral=True)
+            await interaction.followup.send("Must be run inside a review thread.")
             return None
 
         verification = await self.bot.verification_repo.get_by_thread(str(thread.id))
 
         if verification is None:
             print("inside NONE")
-            await interaction.followup.send("No verification record found for this thread.", ephemeral=True)
+            await interaction.followup.send("No verification record found for this thread.")
             return None
 
         if verification.status != VerificationStatus.PENDING:
             print("INSIDE NOT PENDINg")
             await interaction.followup.send(
-                f"Already **{verification.status.value.upper()}** — no action needed.",
-                ephemeral=True,
-            )
+                f"Already **{verification.status.value.upper()}** — no action needed.")
             return None
         print("VEVRIFICATION", verification)
         config = await self.bot.guild_config_repo.get(verification.guild_id)

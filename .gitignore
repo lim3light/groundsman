@@ -8,3 +8,4 @@ __pycache__/
 *.py[cod]
 test.ipynb
 test.py
+logs/bot.log
