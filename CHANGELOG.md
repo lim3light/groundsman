@@ -10,7 +10,7 @@ All notable changes to the Verification Bot will be documented here.
 
 Use this section for every merge or local change worth remembering; roll entries into a versioned block when you tag a release.
 
-### 2026-05-20
+### 2026-05-23
 - Added `/configure remove_roles` command — up to 5 holding roles (e.g. "Unverified") 
   that are stripped from a member on any verification finalization (accept or reject).
 - `GuildConfig.roles_to_remove` persisted per guild in MongoDB.
