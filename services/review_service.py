@@ -25,6 +25,9 @@ from db.models import (
     VerificationStatus,
     VerificationType,
 )
+
+from ai.openrouter_client import OpenRouterClient
+
 from db.verification_repo import VerificationRepository
 from utils.logger import get_logger
 
@@ -244,10 +247,11 @@ class ReviewService:
         self,
         verification_repo: VerificationRepository,
         guild_config_repo: GuildConfigRepository,
+        openrouter_client: OpenRouterClient,
     ) -> None:
         self._verifications = verification_repo
         self._configs = guild_config_repo
-
+        self._openrouter = openrouter_client
     # ── Thread creation ───────────────────────────────────────────────────
 
     async def create_review_thread(
@@ -296,6 +300,12 @@ class ReviewService:
         log.info(
             "Review thread created: thread=%s user=%s", thread.id, verification.user_id
         )
+
+        if config.auto_mode:
+            asyncio.create_task(
+                self._try_auto_finalize(guild, thread, verification, config, self._openrouter)
+            )
+
         return thread
 
     # ── LLM result posting ────────────────────────────────────────────────
@@ -308,6 +318,121 @@ class ReviewService:
     ) -> None:
         embed = _llm_result_embed(analysis)
         await thread.send(embed=embed, view=confirm_view)
+
+
+    ######################### Auto mode ---- method
+
+
+    async def _try_auto_finalize(
+        self,
+        guild: discord.Guild,
+        thread: discord.Thread,
+        verification: Verification,
+        config: GuildConfig,
+        openrouter_client,  # OpenRouterClient — passed in to avoid circular import issues
+    ) -> None:
+        """
+        Called after thread creation when auto_mode is enabled.
+        Runs LLM analysis and finalizes if confidence meets the threshold.
+        Falls back silently on any failure — mods can still act manually.
+        """
+        try:
+            analysis = await openrouter_client.analyze_verification(
+                verification_type=verification.verification_type,
+                answers=verification.answers,
+                guild_id=verification.guild_id,
+                guild_keys=config.openrouter_keys,
+            )
+        except RuntimeError as exc:
+            log.warning("Auto-mode LLM call failed, falling back to manual: %s", exc)
+            await thread.send(
+                "⚠️ **Auto-moderation:** AI analysis failed — please review manually."
+            )
+            return
+ 
+        await self._verifications.set_llm_analysis(str(thread.id), analysis)
+ 
+        if analysis.confidence < config.auto_confidence_threshold:
+            log.info(
+                "Auto-mode: confidence %.2f below threshold %.2f — deferring to mods. thread=%s",
+                analysis.confidence,
+                config.auto_confidence_threshold,
+                thread.id,
+            )
+            embed = _llm_result_embed(analysis)
+            await thread.send(
+                content=(
+                    f"🤖 **Auto-moderation:** Confidence **{analysis.confidence * 100:.0f}%** "
+                    f"is below the **{config.auto_confidence_threshold * 100:.0f}%** threshold — "
+                    f"manual review required."
+                ),
+                embed=embed,
+            )
+            return
+ 
+        # Confidence met — act on the LLM recommendation
+        status = (
+            VerificationStatus.ACCEPTED
+            if analysis.recommendation == "accept"
+            else VerificationStatus.REJECTED
+        )
+ 
+        # For auto-accepts, honour suggested_role if present; else fall back to applied type
+        if status == VerificationStatus.ACCEPTED:
+            if analysis.suggested_role == "visitor":
+                assigned_role_type = VerificationType.VISITOR
+            elif analysis.suggested_role == "fan":
+                assigned_role_type = VerificationType.FAN
+            else:
+                assigned_role_type = verification.verification_type
+        else:
+            assigned_role_type = None
+ 
+        log.info(
+            "Auto-mode acting: thread=%s recommendation=%s confidence=%.2f",
+            thread.id,
+            analysis.recommendation,
+            analysis.confidence,
+        )
+ 
+        # We need a sentinel Member for reviewed_by — use the bot itself
+        bot_member = guild.get_member(guild.me.id)
+        if bot_member is None:
+            bot_member = guild.me  # always available
+ 
+        await self.finalize(
+            guild=guild,
+            thread=thread,
+            verification=verification,
+            status=status,
+            reviewed_by=bot_member,
+            method=ReviewMethod.LLM,
+            config=config,
+            assigned_role_type=assigned_role_type,
+        )
+ 
+        label = "✅ ACCEPTED" if status == VerificationStatus.ACCEPTED else "❌ REJECTED"
+        await thread.send(
+            f"🤖 **Auto-moderation:** {label} "
+            f"(confidence: {analysis.confidence * 100:.0f}%)\n"
+            f"*Reasoning: {analysis.reasoning[:300]}*"
+        )
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
     # ── Finalization ──────────────────────────────────────────────────────
 

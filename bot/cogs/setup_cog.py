@@ -187,6 +187,48 @@ class SetupCog(commands.Cog, name="Setup"):
         log.info("OpenRouter keys updated: guild=%s count=%d", interaction.guild.id, len(keys))
 
 
+    ### auto mode config command
+
+    @configure_group.command(name="auto_mode", 
+        description="llm makes the decision without manual input")
+    @app_commands.describe(
+        enabled="True/False",
+        confidence_threshold="minimum threshold above which llm can take action in auto mode. default = 80"
+    )
+    async def configure_auto_moderation(
+        self,
+        interaction: discord.Interaction,
+        enabled: bool,
+        confidence_threshold: Optional[int] = 80,
+    ) -> None:
+        await interaction.response.defer()
+ 
+        if confidence_threshold is not None and not (50 <= confidence_threshold <= 100):
+            await interaction.followup.send(
+                "Confidence threshold must be between 50 and 100.",
+            )
+            return
+ 
+        config = await self.bot.guild_config_repo.get(str(interaction.guild.id))
+        config.auto_mode = enabled
+        config.auto_confidence_threshold = (confidence_threshold or 80) / 100.0
+        await self.bot.guild_config_repo.upsert(config)
+ 
+        status = "**ENABLED** 🤖" if enabled else "**DISABLED** 🔒"
+        await interaction.followup.send(
+            f"Auto-moderation {status}\n"
+            f"Confidence threshold: **{confidence_threshold}%**\n\n"
+            f"{'⚠️ The bot will now accept/reject users automatically when LLM confidence meets the threshold. A log is still posted.' if enabled else 'Mods must review all submissions manually.'}",
+        )
+
+        log.info(
+            "Auto-moderation updated: guild=%s enabled=%s threshold=%.2f",
+            interaction.guild.id,
+            enabled,
+            config.auto_confidence_threshold,
+        )
+
+
 
 
     ### channel and other config

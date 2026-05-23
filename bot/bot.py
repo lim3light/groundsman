@@ -64,15 +64,20 @@ class VerificationBot(commands.Bot):
         self.guild_config_repo = GuildConfigRepository(db)
         self.verification_repo = VerificationRepository(db)
 
+
+        self.openrouter_client = OpenRouterClient()
+
         # 2. Services
         self.verification_service = VerificationService(repo=self.verification_repo)
         self.review_service = ReviewService(
             verification_repo=self.verification_repo,
             guild_config_repo=self.guild_config_repo,
+            openrouter_client=self.openrouter_client,   # for auto mode
+
         )
 
         # 3. AI client
-        self.openrouter_client = OpenRouterClient()
+        # self.openrouter_client = OpenRouterClient()
 
         # 4. Register persistent verification view so buttons survive restarts.
         #    We pass dummy deps — discord.py only uses the custom_ids from this

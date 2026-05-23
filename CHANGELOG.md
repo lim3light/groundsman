@@ -10,6 +10,25 @@ All notable changes to the Verification Bot will be documented here.
 
 Use this section for every merge or local change worth remembering; roll entries into a versioned block when you tag a release.
 
+### 2026-05-24
+- Added fully automatic LLM-driven verification via `/configure auto_moderation`.
+- When enabled, the bot runs AI analysis immediately after thread creation and
+  finalizes the decision (role assignment, log, welcome, thread archive) without
+  any mod input.
+- Configurable confidence threshold (50–100%): if LLM confidence meets or exceeds
+  the threshold the bot acts; if below, analysis is posted in the thread and mods
+  decide manually.
+- `GuildConfig` gains two new fields: `auto_mode` (bool, default False) and
+  `auto_confidence_threshold` (float, default 0.80). Existing guild configs default
+  to auto_mode=False — no behaviour change unless explicitly enabled.
+- Auto-decisions are recorded with `review_method=LLM` and `reviewed_by=bot` in
+  the DB and log channel for full audit trail.
+- LLM failures in auto-mode fall back gracefully: a warning is posted in the
+  review thread and mods retain full manual control.
+- `ReviewService.__init__` now accepts `openrouter_client` directly; no longer
+  needs to be passed through the modal or verification view call chain.
+
+
 ### 2026-05-23
 - Added `/configure remove_roles` command — up to 5 holding roles (e.g. "Unverified") 
   that are stripped from a member on any verification finalization (accept or reject).

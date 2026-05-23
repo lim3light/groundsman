@@ -64,6 +64,8 @@ class GuildConfig(BaseModel):
     visitor_role_id: Optional[str] = None
     fan_role_id: Optional[str] = None
     rejected_role_id: Optional[str] = None
+    auto_mode: bool = False
+    auto_confidence_threshold: float = 0.75
     verification_channel_id: Optional[str] = None
     mod_review_channel_id: Optional[str] = None
     log_channel_id: Optional[str] = None
