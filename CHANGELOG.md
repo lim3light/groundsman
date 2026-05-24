@@ -10,6 +10,28 @@ All notable changes to the Verification Bot will be documented here.
 
 Use this section for every merge or local change worth remembering; roll entries into a versioned block when you tag a release.
 
+### 2026-05-25
+
+- Added dual-team pre-check flow for RM Fan verification.
+- After clicking "Verify as RM Fan", users are shown an ephemeral yes/no prompt:
+  "Do you support any other football club besides Real Madrid?"
+- No → standard fan modal opens unchanged.
+- Yes → `DualTeamModal` opens: a single 5-field modal capturing the other club name,
+  3 base fan questions, and a fixed loyalty question ("If your other club played Real
+  Madrid, who would you support?"). Modal chaining (modal → modal) is not supported
+  by Discord's API and was avoided by design.
+- Team name answer bypasses word-count validation (proper noun); loyalty answer is
+  word-count validated normally.
+- Added `LOYALTY RULE` to fan verification LLM prompt: users who state they would
+  support a European club over Real Madrid are hard-rejected with confidence 1.0,
+  overriding all other signals.
+- Split LLM system prompt into `SYSTEM_PROMPT_FAN` and `SYSTEM_PROMPT_VISITOR`.
+  Visitor prompt has no loyalty rule — visitors may support any club.
+  Prompt is selected by `verification_type` at analysis time.
+- `VerificationService.submit()` now accepts `pre_answers` (injected QA that bypasses
+  word validation) and `modal_questions` (correct question labels for injected fields).
+- `VerificationModal` accepts `pre_answers` passed through to the service.
+
 ### 2026-05-24
 - Added fully automatic LLM-driven verification via `/configure auto_moderation`.
 - When enabled, the bot runs AI analysis immediately after thread creation and
