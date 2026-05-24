@@ -5,6 +5,28 @@ from typing import List, Optional
 from pydantic import BaseModel, Field
 
 
+######### pre-modal
+
+class QuestionType(str, Enum):
+    TEXT = "text"
+    SELECT = "select"          # shown as pre-modal ephemeral Select
+    MULTI_SELECT = "multi"     # shown as pre-modal ephemeral Select (multi-values)
+
+class QuestionOption(BaseModel):
+    label: str
+    value: str
+    follow_up_question: Optional[str] = None   # injected into modal if selected
+
+class Question(BaseModel):
+    id: str
+    type: QuestionType
+    text: str
+    options: List[QuestionOption] = []          # only for select/multi
+    required: bool = True
+    order: int
+
+
+########### 
 class VerificationType(str, Enum):
     VISITOR = "visitor"
     FAN = "fan"

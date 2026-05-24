@@ -33,7 +33,11 @@ class VerificationService:
         verification_type: VerificationType,
         raw_answers: List[str],
         config: GuildConfig,
-    ) -> Tuple[bool, str, Optional[Verification], Optional[Verification]]: ### adding additional for fetching previous record if they exist
+        pre_answers: Optional[List[QuestionAnswer]] = None,
+        modal_questions: Optional[List[str]] = None,
+        ) -> Tuple[bool, str, Optional[Verification], Optional[Verification]]: ### adding additional for fetching previous record if they exist
+
+
         """
         Validate and persist a new verification submission.
 
@@ -52,6 +56,7 @@ class VerificationService:
                 "You already have a pending verification. "
                 "Please wait for the mod team to review it.",
                 None,
+                None, ##### 
             )
 
 
@@ -80,26 +85,28 @@ class VerificationService:
         )
         if not result.valid:
             error_text = "\n".join(f"• {e}" for e in result.errors)
-            return False, error_text, None
+            return False, error_text, None, None ### 
 
 
         # 4. Build QuestionAnswer objects
+        label_questions = modal_questions or questions #### questions
         qa_list: List[QuestionAnswer] = [
             QuestionAnswer(
                 question=q,
                 answer=a,
                 word_count=len(a.strip().split()),
             )
-            for q, a in zip(questions, raw_answers)
+            for q, a in zip(label_questions, raw_answers)
         ]
 
         # 5. Persist
+        all_qa = (pre_answers or []) + qa_list
         verification = Verification(
             user_id=user_id,
             guild_id=guild_id,
             username=str(user),
             verification_type=verification_type,
-            answers=qa_list,
+            answers=all_qa,
         )
         await self._repo.create(verification)
 

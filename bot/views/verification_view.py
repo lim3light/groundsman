@@ -64,7 +64,8 @@ class VerificationView(discord.ui.View):
     async def fan_button(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
-        await self._handle(interaction, VerificationType.FAN)
+        await self._handle_fan(interaction) ####
+        # await self._handle(interaction, VerificationType.FAN)
 
     async def _handle(
         self,
@@ -123,6 +124,59 @@ class VerificationView(discord.ui.View):
             "Modal opened: user=%s guild=%s type=%s",
             user_id, guild_id, verification_type.value,
         )
+
+    ############### new questionaire
+    async def _handle_fan(self, interaction: discord.Interaction) -> None:
+        from bot.views.fan_pre_check_view import FanPreCheckView
+
+        guild = interaction.guild
+        user = interaction.user
+
+        if guild is None or not isinstance(user, discord.Member):
+            await interaction.response.send_message(
+                "This can only be used inside the server.", ephemeral=True
+            )
+            return
+
+        guild_id = str(guild.id)
+        user_id = str(user.id)
+
+        existing = await self._verification_repo.get_pending(user_id, guild_id)
+        if existing:
+            await interaction.response.send_message(
+                "⏳ You already have a pending verification. "
+                "Please wait for the mod team to review it.",
+                ephemeral=True,
+            )
+            return
+
+        config = await self._guild_config_repo.get(guild_id)
+
+        if not config.fan_questions:
+            await interaction.response.send_message(
+                "⚠️ Verification questions are not set up yet. Contact an admin.",
+                ephemeral=True,
+            )
+            return
+
+        pre_check_view = FanPreCheckView(
+            fan_questions=config.fan_questions,
+            config=config,
+            verification_service=self._verification_service,
+            review_service=self._review_service,
+            review_view_factory=self._make_review_view,
+        )
+
+        await interaction.response.send_message(
+            "## RM Fan Verification\n"
+            f"{user.mention} Before we open the questions, one quick thing:\n\n"
+            "**Do you support any other football club besides Real Madrid?**",
+            view=pre_check_view,
+            ephemeral=True,
+        )
+        log.info("FanPreCheck sent: user=%s guild=%s", user_id, guild_id)
+
+
     #### adding older option as well
     def _make_review_view(self, verification, config) -> discord.ui.View:
         from bot.views.review_view import ReviewView
@@ -134,3 +188,5 @@ class VerificationView(discord.ui.View):
             verification_repo=self._verification_repo,
             config=config,
         )
+
+    

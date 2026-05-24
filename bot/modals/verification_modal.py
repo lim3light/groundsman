@@ -5,7 +5,8 @@ from typing import TYPE_CHECKING, Callable, List, Optional
 import discord
 from discord.ui import Modal, TextInput
 
-from db.models import GuildConfig, VerificationType
+from db.models import GuildConfig, QuestionAnswer, VerificationType
+
 from utils.logger import get_logger
 
 if TYPE_CHECKING:
@@ -51,7 +52,8 @@ class VerificationModal(Modal):
         review_service: ReviewService,
         review_view_factory: Callable[
                 [Verification, Optional[Verification], GuildConfig],
-                discord.ui.View,]
+                discord.ui.View,],
+        pre_answers: Optional[List[QuestionAnswer]] = None, ####
     ) -> None:
         label = (
             "Visitor Verification"
@@ -66,6 +68,9 @@ class VerificationModal(Modal):
         self._verification_service = verification_service
         self._review_service = review_service
         self._review_view_factory = review_view_factory
+        self._pre_answers: List[QuestionAnswer] = pre_answers or [] ####
+
+
 
         self._inputs: List[TextInput] = []
         for i, question in enumerate(questions[:5], start=1):
@@ -95,6 +100,8 @@ class VerificationModal(Modal):
             verification_type=self._verification_type,
             raw_answers=raw_answers,
             config=self._config,
+            pre_answers=self._pre_answers, #####
+            modal_questions=self._questions, #####
         )
 
         if not success:

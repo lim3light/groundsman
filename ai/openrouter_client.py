@@ -19,7 +19,7 @@ ANALYSIS_SCHEMA = {
     "red_flags": "list of strings, can be empty",
 }
 
-SYSTEM_PROMPT = """You are a Discord server moderation assistant.
+SYSTEM_PROMPT_FAN = """You are a Discord server moderation assistant.
 Your task is to analyze a user's verification answers and decide whether they should be accepted or rejected.
 
 You MUST respond with ONLY a valid JSON object — no markdown, no explanation outside the JSON.
@@ -38,7 +38,81 @@ Guidelines:
 - Accept if answers are genuine, coherent, and meet community expectations
 - red_flags should list specific concerns if rejecting, or be empty [] if accepting
 - Be concise — mods will read your reasoning
+
+LOYALTY RULE (mandatory — overrides all other signals):
+- If the user states they support another club AND would support that club over Real Madrid
+  when the two teams play, you MUST reject them if that other club is a European club.
+- European clubs include any club from UEFA member associations: Premier League, La Liga,
+  Serie A, Bundesliga, Ligue 1, Eredivisie, Primeira Liga, and all other European leagues.
+- This is a hard rejection regardless of answer quality elsewhere. Confidence must be 1.0.
+- red_flags must include: "Stated preference for a rival European club over Real Madrid"
+- If the other club is non-European (e.g. MLS, Liga MX, J-League, Saudi Pro League),
+  this rule does not apply — evaluate normally.
 """
+
+
+
+SYSTEM_PROMPT_VISITOR = """You are a Discord server moderation assistant.
+Your task is to analyze a user's verification answers and decide whether they should be accepted or rejected.
+
+You MUST respond with ONLY a valid JSON object — no markdown, no explanation outside the JSON.
+
+Required JSON structure:
+{
+  "recommendation": "accept" or "reject",
+  "confidence": <float 0.0 to 1.0>,
+  "reasoning": "<2-4 sentences explaining your decision>",
+  "suggested_role": "visitor" or "fan" or null,
+  "red_flags": ["<flag>", ...]
+}
+
+Guidelines:
+- Reject if answers are gibberish, evasive, or show intent to spam/troll
+- Accept if answers are genuine, coherent, and meet community expectations
+- Visitors may support any football club — this is not a rejection criterion
+- red_flags should list specific concerns if rejecting, or be empty [] if accepting
+- Be concise — mods will read your reasoning
+"""
+
+
+
+SYSTEM_PROMPT_FAN = """You are a Discord server moderation assistant.
+Your task is to analyze a user's verification answers and decide whether they should be accepted or rejected.
+
+You MUST respond with ONLY a valid JSON object — no markdown, no explanation outside the JSON.
+
+Required JSON structure:
+{
+  "recommendation": "accept" or "reject",
+  "confidence": <float 0.0 to 1.0>,
+  "reasoning": "<2-4 sentences explaining your decision>",
+  "suggested_role": "visitor" or "fan" or null,
+  "red_flags": ["<flag>", ...]
+}
+
+Guidelines:
+- Reject if answers are too short, gibberish, evasive, or show intent to spam/troll
+- Accept if answers are genuine, coherent, and meet community expectations
+- red_flags should list specific concerns if rejecting, or be empty [] if accepting
+- Be concise — mods will read your reasoning
+
+LOYALTY RULE (mandatory — overrides all other signals):
+- If the user states they support another club AND would support that club over Real Madrid
+  when the two teams play, you MUST reject them if that other club is a European club.
+- European clubs include any club from UEFA member associations: Premier League, La Liga,
+  Serie A, Bundesliga, Ligue 1, Eredivisie, Primeira Liga, and all other European leagues.
+- This is a hard rejection regardless of answer quality elsewhere. Confidence must be 1.0.
+- red_flags must include: "Stated preference for a rival European club over Real Madrid"
+- If the other club is non-European (e.g. MLS, Liga MX, J-League, Saudi Pro League),
+  this rule does not apply — evaluate normally.
+"""
+
+
+
+
+
+
+
 
 
 def _build_user_prompt(
@@ -138,15 +212,20 @@ class OpenRouterClient:
 
         user_prompt = _build_user_prompt(verification_type, answers)
 
+
+        ### split prompt
+        system_prompt = (
+            SYSTEM_PROMPT_FAN
+            if verification_type == VerificationType.FAN
+            else SYSTEM_PROMPT_VISITOR
+        )
         payload = {
             "model": settings.OPENROUTER_MODEL,
             "messages": [
-                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
             ],
-            "temperature": 0.2,       # low temp for consistent structured output
-            "max_tokens": 512,
-        }
+                }
 
 
         log.debug(
