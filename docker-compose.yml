@@ -1,0 +1,39 @@
+version: "3.9"
+
+services:
+  bot:
+    build:
+      context: .
+      target: runtime
+    image: verification-bot:latest
+    container_name: verification-bot
+    restart: unless-stopped
+
+    env_file:
+      - .env          # never commit this file
+
+    volumes:
+      - bot_logs:/app/logs   # persist logs across restarts
+
+    # No ports needed — bot is outbound-only to Discord
+    # If you add a healthcheck HTTP endpoint later, expose it here
+
+    healthcheck:
+      # Checks the log file was written to in the last 2 minutes
+      # Replace with an actual HTTP probe if you add a /health endpoint
+      test: ["CMD", "python", "-c",
+             "import os,time; f='/app/logs/bot.log'; \
+              assert os.path.exists(f) and time.time()-os.path.getmtime(f)<120"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+volumes:
+  bot_logs:
