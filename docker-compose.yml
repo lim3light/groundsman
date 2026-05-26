@@ -5,8 +5,8 @@ services:
     build:
       context: .
       target: runtime
-    image: verification-bot:latest
-    container_name: verification-bot
+    image: groundsman-bot:rmcp
+    container_name: groundsman-bot-rmcp
     restart: unless-stopped
 
     env_file:

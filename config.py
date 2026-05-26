@@ -43,6 +43,7 @@ class Settings(BaseSettings):
     ### will see faster dev changes
 
     GUILD_ID: Optional[int] = None
+    OWNER_ID: Optional[int] = None
 
 
 settings = Settings()
@@ -67,3 +68,4 @@ DEFAULT_FAN_QUESTIONS: List[str] = [
 
 WORD_MIN: int = 5
 WORD_MAX: int = 60
+

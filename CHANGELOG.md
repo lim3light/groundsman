@@ -10,6 +10,10 @@ All notable changes to the Verification Bot will be documented here.
 
 Use this section for every merge or local change worth remembering; roll entries into a versioned block when you tag a release.
 
+### 2026-05-26
+- Added docker files for containerization
+- Added owner_control.py allowing me to bypass admin perms requirement
+
 ### 2026-05-25
 
 - Added dual-team pre-check flow for RM Fan verification.

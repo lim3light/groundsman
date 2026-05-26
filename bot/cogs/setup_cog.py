@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Optional
 
+from owner_control import is_owner_or_admin
 import discord
 from discord import app_commands
 from discord.ext import commands
@@ -29,7 +30,8 @@ class SetupCog(commands.Cog, name="Setup"):
         description="Post the persistent verification message in this channel.",
     )
     @app_commands.guild_only()
-    @app_commands.default_permissions(administrator=True)
+    # @app_commands.default_permissions(administrator=True)
+    @is_owner_or_admin()
     async def setup_verification(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer(thinking=True)
 
@@ -66,6 +68,7 @@ class SetupCog(commands.Cog, name="Setup"):
         await interaction.followup.send(
             f"Verification message posted in {channel.mention}. "
             f"Message ID: `{msg.id}`",
+            ephemeral=True,
         )
         log.info(
             "Verification message set up: guild=%s channel=%s message=%s",
@@ -80,10 +83,11 @@ class SetupCog(commands.Cog, name="Setup"):
         name="configure",
         description="Configure bot settings",
         guild_only=True,
-        default_permissions=discord.Permissions(administrator=True),
+        # default_permissions=discord.Permissions(administrator=True),
     )
 
     @configure_group.command(name="roles", description="Set verification result roles")
+    @is_owner_or_admin()
     @app_commands.describe(
         visitor_role="Role given to accepted visitors",
         fan_role="Role given to accepted fans",
@@ -116,6 +120,7 @@ class SetupCog(commands.Cog, name="Setup"):
     name="remove_roles",
     description="Roles to strip from a user when any verification completes",
     )
+    @is_owner_or_admin()
     @app_commands.describe(
         role1="Role to remove on verification completion",
         role2="Second role (optional)",
@@ -157,6 +162,7 @@ class SetupCog(commands.Cog, name="Setup"):
     @configure_group.command(name="openrouter_keys",
     description="Set up to 5 OpenRouter API keys for this guild (round-robin rotation)",
     )
+    @is_owner_or_admin()
     @app_commands.describe(
         key1="Primary OpenRouter API key",
         key2="Second key (optional)",
@@ -191,6 +197,7 @@ class SetupCog(commands.Cog, name="Setup"):
 
     @configure_group.command(name="auto_mode", 
         description="llm makes the decision without manual input")
+    @is_owner_or_admin()
     @app_commands.describe(
         enabled="True/False",
         confidence_threshold="minimum threshold above which llm can take action in auto mode. default = 80"
@@ -234,6 +241,7 @@ class SetupCog(commands.Cog, name="Setup"):
     ### channel and other config
 
     @configure_group.command(name="channels", description="Set mod-review, log, and welcome channels")
+    @is_owner_or_admin()
     @app_commands.describe(
         mod_review="Channel where review threads will be created",
         log_channel="Channel for decision logs",
@@ -263,7 +271,7 @@ class SetupCog(commands.Cog, name="Setup"):
     @configure_group.command(
         name="questions_fans", 
         description="Set verification questions for fans - at least 3") ### description in lookup
-    
+    @is_owner_or_admin()
     @app_commands.describe(
         q1="Add your first question",
         q2="Add your second question",
@@ -321,7 +329,7 @@ class SetupCog(commands.Cog, name="Setup"):
     @configure_group.command(
         name="visitor_questions", 
         description="Set verification questions for visitors - at least 3") ### description in lookup
-    
+    @is_owner_or_admin()
     @app_commands.describe(
         q1="Add your first question",
         q2="Add your second question",
@@ -375,6 +383,7 @@ class SetupCog(commands.Cog, name="Setup"):
         name="wordlimits",
         description="Set min/max word count for verification answers",
     )
+    @is_owner_or_admin()
     @app_commands.describe(
         minimum="Minimum words per answer (default: 5)",
         maximum="Maximum words per answer (default: 60)",
