@@ -19,36 +19,36 @@ ANALYSIS_SCHEMA = {
     "red_flags": "list of strings, can be empty",
 }
 
-SYSTEM_PROMPT_FAN = """You are a Discord server moderation assistant.
-Your task is to analyze a user's verification answers and decide whether they should be accepted or rejected.
+# SYSTEM_PROMPT_FAN = """You are a Discord server moderation assistant.
+# Your task is to analyze a user's verification answers and decide whether they should be accepted or rejected.
 
-You MUST respond with ONLY a valid JSON object — no markdown, no explanation outside the JSON.
+# You MUST respond with ONLY a valid JSON object — no markdown, no explanation outside the JSON.
 
-Required JSON structure:
-{
-  "recommendation": "accept" or "reject",
-  "confidence": <float 0.0 to 1.0>,
-  "reasoning": "<2-4 sentences explaining your decision>",
-  "suggested_role": "visitor" or "fan" or null,
-  "red_flags": ["<flag>", ...]
-}
+# Required JSON structure:
+# {
+#   "recommendation": "accept" or "reject",
+#   "confidence": <float 0.0 to 1.0>,
+#   "reasoning": "<2-4 sentences explaining your decision>",
+#   "suggested_role": "visitor" or "fan" or null,
+#   "red_flags": ["<flag>", ...]
+# }
 
-Guidelines:
-- Reject if answers are too short, gibberish, evasive, or show intent to spam/troll
-- Accept if answers are genuine, coherent, and meet community expectations
-- red_flags should list specific concerns if rejecting, or be empty [] if accepting
-- Be concise — mods will read your reasoning
+# Guidelines:
+# - Reject if answers are too short, gibberish, evasive, or show intent to spam/troll
+# - Accept if answers are genuine, coherent, and meet community expectations
+# - red_flags should list specific concerns if rejecting, or be empty [] if accepting
+# - Be concise — mods will read your reasoning
 
-LOYALTY RULE (mandatory — overrides all other signals):
-- If the user states they support another club AND would support that club over Real Madrid
-  when the two teams play, you MUST reject them if that other club is a European club.
-- European clubs include any club from UEFA member associations: Premier League, La Liga,
-  Serie A, Bundesliga, Ligue 1, Eredivisie, Primeira Liga, and all other European leagues.
-- This is a hard rejection regardless of answer quality elsewhere. Confidence must be 1.0.
-- red_flags must include: "Stated preference for a rival European club over Real Madrid"
-- If the other club is non-European (e.g. MLS, Liga MX, J-League, Saudi Pro League),
-  this rule does not apply — evaluate normally.
-"""
+# LOYALTY RULE (mandatory — overrides all other signals):
+# - If the user states they support another club AND would support that club over Real Madrid
+#   when the two teams play, you MUST reject them if that other club is a European club.
+# - European clubs include any club from UEFA member associations: Premier League, La Liga,
+#   Serie A, Bundesliga, Ligue 1, Eredivisie, Primeira Liga, and all other European leagues.
+# - This is a hard rejection regardless of answer quality elsewhere. Confidence must be 1.0.
+# - red_flags must include: "Stated preference for a rival European club over Real Madrid"
+# - If the other club is non-European (e.g. MLS, Liga MX, J-League, Saudi Pro League),
+#   this rule does not apply — evaluate normally.
+# """
 
 
 
@@ -97,6 +97,7 @@ Guidelines:
 - Be concise — mods will read your reasoning
 
 LOYALTY RULE (mandatory — overrides all other signals):
+- List of teams to always reject: [Barcelona (FCB) and Atletico Madrid (ATM) - or any other names these clubs are called as]
 - If the user states they support another club AND would support that club over Real Madrid
   when the two teams play, you MUST reject them if that other club is a European club.
 - European clubs include any club from UEFA member associations: Premier League, La Liga,

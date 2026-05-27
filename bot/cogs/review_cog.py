@@ -87,7 +87,7 @@ class ReviewCog(commands.Cog, name="Review"):
     review_group = app_commands.Group(
         name = "review",
         description = "Review commands for verificatoin",
-        default_permissions=discord.Permissions(manage_roles=True),
+        default_permissions=discord.Permissions(ban_members=True),
     )
 
 

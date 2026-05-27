@@ -55,7 +55,10 @@ class SetupCog(commands.Cog, name="Setup"):
             ),
             colour=discord.Colour.blurple(),
         )
-        embed.set_footer(text="Min 5 words, max 60 words per answer")
+
+        min_words = config.word_min
+        max_words = config.word_max
+        embed.set_footer(text=f"Min {min_words} words, max {max_words} words per answer")
 
         view = self.bot.make_verification_view()
         msg = await channel.send(embed=embed, view=view)
