@@ -79,6 +79,7 @@ class Verification(BaseModel):
 
 class GuildConfig(BaseModel):
     guild_id: str
+    mod_role_ids: List[str] = Field(default_factory=list) ### for notifs
     visitor_questions: List[str] = Field(default_factory=list)
     fan_questions: List[str] = Field(default_factory=list)
     openrouter_keys: List[str] = Field(default_factory=list) ### adding list to store guild wise open router keys

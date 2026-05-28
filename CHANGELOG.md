@@ -10,6 +10,11 @@ All notable changes to the Verification Bot will be documented here.
 
 Use this section for every merge or local change worth remembering; roll entries into a versioned block when you tag a release.
 
+
+### 2026-05-28
+- Added `/configure mod_roles`, the roles to be pinged in a case an answer triggers filters and in review threads with initial view
+- Added `utils/filter.py` that looks for slurs, links, etc in answers and flags selected roles with found matches
+
 ### 2026-05-26
 - Added docker files for containerization
 - Added owner_control.py allowing me to bypass admin perms requirement

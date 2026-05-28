@@ -4,9 +4,10 @@ from typing import TYPE_CHECKING, Callable, List, Optional
 
 import discord
 from discord.ui import Modal, TextInput
-
+import asyncio
 from db.models import GuildConfig, QuestionAnswer, VerificationType
 
+from services import review_service
 from utils.logger import get_logger
 
 if TYPE_CHECKING:
@@ -58,7 +59,7 @@ class VerificationModal(Modal):
         label = (
             "Visitor Verification"
             if verification_type == VerificationType.VISITOR
-            else "RM Fan Verification"
+            else "Madridista Verification"
         )
         super().__init__(title=label, timeout=300)
 
@@ -94,7 +95,8 @@ class VerificationModal(Modal):
 
 
         ### adding previous verification to store older records
-        success, error_msg, verification, previous_verification = await self._verification_service.submit(
+        ### added filter result
+        success, error_msg, verification, previous_verification, filter_result = await self._verification_service.submit(
             guild=guild,
             user=user,
             verification_type=self._verification_type,
@@ -104,11 +106,29 @@ class VerificationModal(Modal):
             modal_questions=self._questions, #####
         )
 
+        # if not success:
+        #     await interaction.followup.send(
+        #         f"{user.mention} **Your answers did not meet the requirements:**\n{error_msg}\n\n"
+        #         "Please click the verify button again to resubmit.",
+        #         ephemeral=True, ##true
+        #     )
+        #     return
+
         if not success:
+
+            if filter_result is not None:
+                asyncio.create_task(
+                    self._review_service.post_flag_log(
+                        guild=guild,
+                        user=user,
+                        filter_result=filter_result,
+                        config=self._config,
+                    )
+                )
             await interaction.followup.send(
                 f"{user.mention} **Your answers did not meet the requirements:**\n{error_msg}\n\n"
                 "Please click the verify button again to resubmit.",
-                ephemeral=True, ##true
+                ephemeral=True,
             )
             return
         
@@ -145,6 +165,9 @@ class VerificationModal(Modal):
             thread.id,
             self._verification_type.value,
         )
+
+
+
 
     async def on_error(
         self, interaction: discord.Interaction, error: Exception

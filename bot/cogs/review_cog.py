@@ -51,15 +51,15 @@ class ReviewCog(commands.Cog, name="Review"):
     def __init__(self, bot:VerificationBot) -> None: 
         self.bot = bot
 
-    print("AFTER INTIT")
+    # print("AFTER INTIT")
 
     ## thread details for pending verification using get_by_thread from verification_repo
 
     async def _get_thread_context(self, interaction):
 
-        print("inside getthreadcontext")
+        # print("inside getthreadcontext")
         thread = interaction.channel
-        print("this is thread ---", thread, thread.id)
+        # print("this is thread ---", thread, thread.id)
         if not isinstance(thread, discord.Thread):
             await interaction.followup.send("Must be run inside a review thread.")
             return None
@@ -67,16 +67,16 @@ class ReviewCog(commands.Cog, name="Review"):
         verification = await self.bot.verification_repo.get_by_thread(str(thread.id))
 
         if verification is None:
-            print("inside NONE")
+            # print("inside NONE")
             await interaction.followup.send("No verification record found for this thread.")
             return None
 
         if verification.status != VerificationStatus.PENDING:
-            print("INSIDE NOT PENDINg")
+            # print("INSIDE NOT PENDINg")
             await interaction.followup.send(
                 f"Already **{verification.status.value.upper()}** — no action needed.")
             return None
-        print("VEVRIFICATION", verification)
+        # print("VEVRIFICATION", verification)
         config = await self.bot.guild_config_repo.get(verification.guild_id)
         return verification, config
 
@@ -105,7 +105,7 @@ class ReviewCog(commands.Cog, name="Review"):
         ctx = await self._get_thread_context(interaction)
         if ctx is None:
             return
-        print("inside accept visitor")
+        # print("inside accept visitor")
         verification, config = ctx
         mod = interaction.user
  
@@ -140,7 +140,7 @@ class ReviewCog(commands.Cog, name="Review"):
         ctx = await self._get_thread_context(interaction)
         if ctx is None:
             return
-        print("inside accept fan")
+        # print("inside accept fan")
         verification, config = ctx
         mod = interaction.user
  
@@ -156,7 +156,7 @@ class ReviewCog(commands.Cog, name="Review"):
         )
  
         await interaction.followup.send(
-            f"**Accepted as RM Fan** — processed by {mod.mention}",
+            f"**Accepted as Madridista** — processed by {mod.mention}",
         )
         log.info(
             "review accept_fan: thread=%s user=%s by=%s",
@@ -175,7 +175,7 @@ class ReviewCog(commands.Cog, name="Review"):
         ctx = await self._get_thread_context(interaction)
         if ctx is None:
             return
-        print("inside reject visitor")
+        # print("inside reject visitor")
         verification, config = ctx
         mod = interaction.user
  

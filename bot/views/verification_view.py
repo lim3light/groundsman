@@ -56,7 +56,7 @@ class VerificationView(discord.ui.View):
         await self._handle(interaction, VerificationType.VISITOR)
 
     @discord.ui.button(
-        label="Verify as RM Fan",
+        label="Verify as Madridista",
         style=discord.ButtonStyle.primary,
         emoji="⭐",
         custom_id=FAN_BTN_ID,
@@ -168,7 +168,7 @@ class VerificationView(discord.ui.View):
         )
 
         await interaction.response.send_message(
-            "## RM Fan Verification\n"
+            "## Madridista Verification\n"
             f"{user.mention} Before we open the questions, one quick thing:\n\n"
             "**Do you support any other football club besides Real Madrid?**",
             view=pre_check_view,

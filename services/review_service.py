@@ -30,6 +30,7 @@ from ai.openrouter_client import OpenRouterClient
 
 from db.verification_repo import VerificationRepository
 from utils.logger import get_logger
+from utils.filter import FilterResult
 
 log = get_logger(__name__)
 
@@ -124,6 +125,11 @@ def _submission_embed(verification: Verification, previous_verification: Optiona
         )
     embed.set_footer(text="Use the controls below to review this submission.")
     return embed
+
+
+def _mod_ping(config: GuildConfig) -> str:
+    """Returns a mention string for all configured mod roles, or empty string."""
+    return " ".join(f"<@&{rid}>" for rid in config.mod_role_ids)
 
 
 def _llm_result_embed(analysis: LLMAnalysis) -> discord.Embed:
@@ -225,7 +231,7 @@ def _log_embed(
 def _welcome_embed(
     member: discord.Member, verification_type: VerificationType
 ) -> discord.Embed:
-    v_label = "RM Fan" if verification_type == VerificationType.FAN else "Visitor"
+    v_label = "Madridista" if verification_type == VerificationType.FAN else "Visitor"
     embed = discord.Embed(
         title="Welcome! 🎉",
         description=(
@@ -238,6 +244,38 @@ def _welcome_embed(
     )
     embed.set_thumbnail(url=member.display_avatar.url)
     return embed
+
+
+
+
+###### flagging if there are any slurs, links in asnwers
+
+
+def _flag_log_embed(user: discord.Member, filter_result: FilterResult) -> discord.Embed:
+    embed = discord.Embed(
+        title="Content Filter — Submission Blocked",
+        colour=discord.Colour.orange(),
+    )
+    embed.add_field(
+        name="User",
+        value=f"{user.mention} (`{user}` · ID: `{user.id}`)",
+        inline=False,
+    )
+    embed.add_field(
+        name="Matched Terms",
+        value=", ".join(f"`{t}`" for t in filter_result.matched_terms) or "—",
+        inline=False,
+    )
+    if filter_result.has_links:
+        embed.add_field(name="Links detected", value="Yes", inline=True)
+    for i, answer in enumerate(filter_result.flagged_answers, start=1):
+        display = answer if len(answer) <= 900 else answer[:900] + "…"
+        embed.add_field(name=f"Flagged Answer #{i}", value=display, inline=False)
+    embed.set_footer(text="User was shown a generic rejection message — no detail exposed.")
+    return embed
+
+
+
 
 
 # ─── Service ─────────────────────────────────────────────────────────────────
@@ -293,6 +331,9 @@ class ReviewService:
 
         embed = _submission_embed(verification, previous_verification, member)
         await thread.send(embed=embed, view=review_view)
+        ping = _mod_ping(config)
+        if ping:
+            await thread.send(ping)
 
         await self._verifications.set_thread_id(
             verification.user_id, verification.guild_id, str(thread.id)
@@ -420,9 +461,24 @@ class ReviewService:
  
 
 
-
-
-
+    ### FLAG
+    async def post_flag_log(
+        self,
+        guild: discord.Guild,
+        user: discord.Member,
+        filter_result: FilterResult,
+        config: GuildConfig,
+    ) -> None:
+        if not config.log_channel_id:
+            return
+        channel = guild.get_channel(int(config.log_channel_id))
+        if not isinstance(channel, discord.TextChannel):
+            return
+        await channel.send(embed=_flag_log_embed(user, filter_result))
+        ping = _mod_ping(config)
+        if ping:
+            await channel.send(ping)
+    
 
 
 

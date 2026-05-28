@@ -33,7 +33,7 @@ class ManualDecisionSelect(discord.ui.Select):
                 description="Grant visitor access",
             ),
             discord.SelectOption(
-                label="Accept as RM Fan",
+                label="Accept as Madridista",
                 value="accept_fan",
                 emoji="⭐",
                 description="Grant fan member access",

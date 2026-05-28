@@ -7,8 +7,6 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from db.guild_config_repo import GuildConfigRepository
-from db.models import GuildConfig
 from utils.logger import get_logger
 
 if TYPE_CHECKING:
@@ -49,7 +47,7 @@ class SetupCog(commands.Cog, name="Setup"):
             description=(
                 "Welcome! Please choose your verification path below.\n\n"
                 "**👤 Visitor** — new here and want to look around\n"
-                "**⭐ RM Fan** — you're a fan and want full community access\n\n"
+                "**⭐ Madridista** — you're a fan and want full community access\n\n"
                 "A popup will appear with a few short questions. "
                 "Answer honestly and a mod will review your submission shortly."
             ),
@@ -195,6 +193,34 @@ class SetupCog(commands.Cog, name="Setup"):
         )
         log.info("OpenRouter keys updated: guild=%s count=%d", interaction.guild.id, len(keys))
 
+
+
+    ########### mod ids to ping
+    @configure_group.command(name="mod_roles", description="Roles to ping for new verifications and content flags")
+    @app_commands.describe(
+        role1="First mod role",
+        role2="Second mod role (optional)",
+        role3="Third mod role (optional)",
+        role4="Fourth mod role (optional)",
+        role5="Fifth mod role (optional)",
+    )
+    async def configure_mod_roles(
+        self,
+        interaction: discord.Interaction,
+        role1: discord.Role,
+        role2: Optional[discord.Role] = None,
+        role3: Optional[discord.Role] = None,
+        role4: Optional[discord.Role] = None,
+        role5: Optional[discord.Role] = None,
+    ) -> None:
+        await interaction.response.defer()
+        roles = [r for r in (role1, role2, role3, role4, role5) if r is not None]
+        config = await self.bot.guild_config_repo.get(str(interaction.guild.id))
+        config.mod_role_ids = [str(r.id) for r in roles]
+        await self.bot.guild_config_repo.upsert(config)
+        await interaction.followup.send(
+            f"Mod roles set: {' '.join(r.mention for r in roles)}"
+        )
 
     ### auto mode config command
 

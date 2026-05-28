@@ -18,7 +18,7 @@ from db.models import (
 from db.verification_repo import VerificationRepository
 from utils.validators import validate_answers
 from utils.logger import get_logger
-
+from utils.filter import FilterResult, check_answers
 log = get_logger(__name__)
 
 
@@ -35,9 +35,9 @@ class VerificationService:
         config: GuildConfig,
         pre_answers: Optional[List[QuestionAnswer]] = None,
         modal_questions: Optional[List[str]] = None,
-        ) -> Tuple[bool, str, Optional[Verification], Optional[Verification]]: ### adding additional for fetching previous record if they exist
+        ) -> Tuple[bool, str, Optional[Verification], Optional[Verification],  Optional[FilterResult]]: ### adding additional for fetching previous record if they exist
 
-
+                                                                                                        #### adding filter
         """
         Validate and persist a new verification submission.
 
@@ -57,8 +57,16 @@ class VerificationService:
                 "Please wait for the mod team to review it.",
                 None,
                 None, ##### 
+                None, ## last return
             )
-
+        
+        filter_result = check_answers(raw_answers)
+        if filter_result.flagged:
+            log.warning(
+                "Content filter triggered: user=%s guild=%s terms=%s",
+                user_id, guild_id, filter_result.matched_terms,
+            )
+            return False, "Your answers were flagged by our content filter and could not be submitted.", None, None, filter_result
 
 
         ## check previous verificatoin 
@@ -85,7 +93,7 @@ class VerificationService:
         )
         if not result.valid:
             error_text = "\n".join(f"• {e}" for e in result.errors)
-            return False, error_text, None, None ### 
+            return False, error_text, None, None, None ### 
 
 
         # 4. Build QuestionAnswer objects
@@ -116,4 +124,4 @@ class VerificationService:
         )
 
         ### returning previous_verification if it exists
-        return True, "", verification, previous_verification
+        return True, "", verification, previous_verification, None

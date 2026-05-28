@@ -18,6 +18,7 @@ from discord.ui import Modal, TextInput
 
 from db.models import GuildConfig, QuestionAnswer, VerificationType
 from utils.logger import get_logger
+import asyncio
 
 if TYPE_CHECKING:
     from services.verification_service import VerificationService
@@ -73,7 +74,7 @@ class DualTeamModal(Modal):
         review_service: ReviewService,
         review_view_factory: Callable,
     ) -> None:
-        super().__init__(title="RM Fan Verification", timeout=300)
+        super().__init__(title="Madridista Verification", timeout=300)
 
         self._config = config
         self._verification_service = verification_service
@@ -133,7 +134,7 @@ class DualTeamModal(Modal):
         raw_answers.append(self._loyalty_input.value)
         modal_questions = self._base_questions + [self.LOYALTY_QUESTION]
 
-        success, error_msg, verification, previous_verification = (
+        success, error_msg, verification, previous_verification, filter_result = (
             await self._verification_service.submit(
                 guild=guild,
                 user=user,
@@ -146,6 +147,15 @@ class DualTeamModal(Modal):
         )
 
         if not success:
+            if filter_result is not None:
+                asyncio.create_task(
+                    self._review_service.post_flag_log(
+                        guild=guild,
+                        user=user,
+                        filter_result=filter_result,
+                        config=self._config,
+                    )
+                )
             await interaction.followup.send(
                 f"{user.mention} **Your answers did not meet the requirements:**\n{error_msg}\n\n"
                 "Please click the verify button again to resubmit.",
