@@ -227,6 +227,70 @@ def _log_embed(
     embed.set_footer(text=f"User ID: {verification.user_id}")
     return embed
 
+### feature req --- when a record for user already exists
+
+def _fast_track_embed(
+    verification: Verification,
+    previous_verification: Verification,
+    member: Optional[discord.Member],
+) -> discord.Embed:
+    role_label = (
+        previous_verification.final_role_type.value.capitalize()
+        if previous_verification.final_role_type
+        else "Unknown"
+    )
+    embed = discord.Embed(
+        title="⚡ Returning User — Fast-Track Applied",
+        description=(
+            f"Previous record found. Role **{role_label}** assigned automatically.\n"
+            f"No manual review required unless you want to override."
+        ),
+        colour=discord.Colour.yellow(),
+        timestamp=datetime.utcnow(),
+    )
+    if member:
+        embed.set_thumbnail(url=member.display_avatar.url)
+        embed.add_field(
+            name="Account Created",
+            value=f"<t:{int(member.created_at.timestamp())}:F>",
+            inline=False,
+        )
+    embed.add_field(
+        name="User",
+        value=f"<@{verification.user_id}> (`{verification.username}`)",
+        inline=True,
+    )
+    embed.add_field(
+        name="Applied As (This Time)",
+        value=verification.verification_type.value.capitalize(),
+        inline=True,
+    )
+    embed.add_field(
+        name="Previous Outcome",
+        value=(
+            f"{previous_verification.verification_type.value.upper()} → "
+            f"{previous_verification.status.value.upper()}"
+            + (
+                f" → {previous_verification.final_role_type.value.upper()}"
+                if previous_verification.final_role_type
+                else ""
+            )
+        ),
+        inline=False,
+    )
+    embed.add_field(
+        name="Assigned Role",
+        value=f"**{role_label}** (matched from previous record)",
+        inline=False,
+    )
+    embed.add_field(
+        name="Previous Submission",
+        value=f"<t:{int(previous_verification.created_at.timestamp())}:R>",
+        inline=True,
+    )
+    embed.set_footer(text=f"User ID: {verification.user_id} · Fast-tracked by bot")
+    return embed
+
 
 def _welcome_embed(
     member: discord.Member, verification_type: VerificationType
@@ -312,22 +376,117 @@ class ReviewService:
             )
             return None
 
-        thread_name = (
-            f"{verification.username[:40]}-{verification.user_id[-4:]}"
-        )
+        thread_name = f"{verification.username[:40]}-{verification.user_id[-4:]}"
+        member = guild.get_member(int(verification.user_id))
 
+        # ── Fast-track: returning user with a resolved previous record ────────
+        if (
+            previous_verification is not None
+            and previous_verification.final_role_type is not None
+            and bool(
+                config.fan_role_id if previous_verification.final_role_type == VerificationType.FAN
+                else config.visitor_role_id if previous_verification.final_role_type == VerificationType.VISITOR
+                else config.rejected_role_id
+            )
+            ):
+            log.info(
+                "Fast-track triggered: user=%s previous_role=%s",
+                verification.user_id,
+                previous_verification.final_role_type.value,
+            )
+
+            # Determine status from the previous final_role_type.
+            # VISITOR and FAN → ACCEPTED; anything else (REJECTED path) → REJECTED.
+            fast_status = (
+                VerificationStatus.ACCEPTED
+                if previous_verification.final_role_type in (
+                    VerificationType.FAN, VerificationType.VISITOR
+                )
+                else VerificationStatus.REJECTED
+            )
+
+            try:
+                thread = await channel.create_thread(
+                    name=f"[FAST] {thread_name}",
+                    type=discord.ChannelType.public_thread,
+                    auto_archive_duration=10080,
+                )
+            except discord.HTTPException as exc:
+                log.error("Failed to create fast-track thread: %s", exc)
+                return None
+
+            await self._verifications.set_thread_id(
+                verification.user_id, verification.guild_id, str(thread.id)
+            )
+
+            # Resolve in DB before side effects
+            bot_member = guild.me
+            updated = await self._verifications.resolve(
+                thread_id=str(thread.id),
+                status=fast_status,
+                reviewed_by=str(bot_member.id),
+                reviewed_by_username=str(bot_member),
+                method=ReviewMethod.FAST_TRACK,          # bot-automated, closest semantic match
+                final_role_type=previous_verification.final_role_type,
+            )
+            if updated:
+                verification = updated
+
+            # Post embed + mod ping (no ReviewView controls)
+            embed = _fast_track_embed(verification, previous_verification, member)
+            await thread.send(embed=embed)
+            ping = _mod_ping(config)
+            if ping:
+                await thread.send(
+                    f"{ping} — returning user auto-assigned **"
+                    f"{previous_verification.final_role_type.value.capitalize()}** "
+                    f"based on previous record."
+                )
+
+            # Run role assignment, log, welcome, archive concurrently
+            results = await asyncio.gather(
+                self._assign_role(
+                    guild, member, fast_status,
+                    previous_verification.final_role_type, config
+                ),
+                self._post_log(
+                    guild, verification, fast_status, bot_member,
+                    ReviewMethod.FAST_TRACK, config
+                ),
+                self._post_welcome(
+                    guild, member,
+                    previous_verification.final_role_type, fast_status, config
+                ),
+                self._archive_thread(thread),
+                return_exceptions=True,
+            )
+
+            labels = ["role_assign", "log_post", "welcome_post", "thread_archive"]
+            for label, result in zip(labels, results):
+                if isinstance(result, Exception):
+                    log.error(
+                        "fast_track side-effect '%s' failed: %s", label, result
+                    )
+
+            log.info(
+                "Fast-track complete: user=%s assigned=%s thread=%s",
+                verification.user_id,
+                previous_verification.final_role_type.value,
+                thread.id,
+            )
+            return thread
+        # ── End fast-track ────────────────────────────────────────────────────
+
+        # Normal flow continues unchanged from here
         try:
             thread = await channel.create_thread(
                 name=thread_name,
                 type=discord.ChannelType.public_thread,
-                auto_archive_duration=10080,  # 7 days
+                auto_archive_duration=10080,
             )
         except discord.HTTPException as exc:
             log.error("Failed to create review thread: %s", exc)
             return None
-
-        ## passing memeber to submission_embed to get other info of the member
-        member = guild.get_member(int(verification.user_id))
 
         embed = _submission_embed(verification, previous_verification, member)
         await thread.send(embed=embed, view=review_view)
@@ -344,12 +503,17 @@ class ReviewService:
 
         if config.auto_mode:
             asyncio.create_task(
-                self._try_auto_finalize(guild, thread, verification, config, self._openrouter)
+                self._try_auto_finalize(
+                    guild, thread, verification, config, self._openrouter
+                )
             )
 
         return thread
 
-    # ── LLM result posting ────────────────────────────────────────────────
+
+
+
+        # ── LLM result posting ────────────────────────────────────────────────
 
     async def post_llm_result(
         self,
@@ -625,21 +789,6 @@ class ReviewService:
     
     
             ########## configuring STRIP ROLES
-
-        
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
     async def _post_log(

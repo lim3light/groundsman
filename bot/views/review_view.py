@@ -132,8 +132,8 @@ class AIConfirmView(discord.ui.View):
         assigned_role_type = (
             self._verification.verification_type
             if status == VerificationStatus.ACCEPTED
-            else None
-            )
+            else VerificationType.REJECTED
+        )
 
 
         await self._review_service.finalize(
@@ -271,8 +271,9 @@ class ReviewView(discord.ui.View):
         elif value == "reject":
             status = VerificationStatus.REJECTED
 
-            ### assigned role type value NONE for now
-            # assigned_role_type = VerificationType.REJECTED 
+            assigned_role_type = VerificationType.REJECTED
+
+            ### assigned role type value NONE for now -- changed may30
         else:
             await interaction.followup.send("Unknown decision value.", ephemeral=True)
             return

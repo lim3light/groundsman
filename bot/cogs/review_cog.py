@@ -187,7 +187,7 @@ class ReviewCog(commands.Cog, name="Review"):
             reviewed_by=mod,
             method=ReviewMethod.MANUAL,
             config=config,
-            assigned_role_type=None,
+            assigned_role_type=VerificationType.REJECTED, ## switched
         )
  
         await interaction.followup.send(

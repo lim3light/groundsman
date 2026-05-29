@@ -30,6 +30,7 @@ class Question(BaseModel):
 class VerificationType(str, Enum):
     VISITOR = "visitor"
     FAN = "fan"
+    REJECTED = "rejected"
 
 
 class VerificationStatus(str, Enum):
@@ -42,6 +43,7 @@ class VerificationStatus(str, Enum):
 class ReviewMethod(str, Enum):
     MANUAL = "manual"
     LLM = "llm"
+    FAST_TRACK = "fast_track"  ##### feature req -- adding for existing record 
 
 
 class QuestionAnswer(BaseModel):
