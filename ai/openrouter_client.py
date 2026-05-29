@@ -165,12 +165,6 @@ LOYALTY RULE (mandatory — overrides all other signals):
 * red_flags must include:
   "Stated preference for a rival European club over Real Madrid"
 * If the preferred club is non-European (MLS, Liga MX, J-League, Saudi Pro League, etc.), this rule does NOT apply.
-
-ROLE SUGGESTION:
-
-* "fan" → genuine fan likely to participate positively
-* "visitor" → uncertain / casual / low-engagement but not clearly malicious
-* reject → clear rejection
   """
 
 
