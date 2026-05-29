@@ -10,6 +10,8 @@ from utils.logger import get_logger
 
 log = get_logger(__name__)
 
+
+
 # JSON schema that the LLM must return
 ANALYSIS_SCHEMA = {
     "recommendation": "accept | reject",
@@ -76,97 +78,50 @@ Guidelines:
 #   this rule does not apply — evaluate normally.
 # """
 
-SYSTEM_PROMPT_FAN = """You are a Discord server moderation assistant for a Real Madrid fan server.
 
-Your task is to analyze a user's verification answers and decide whether they should be accepted or rejected.
 
-You MUST respond with ONLY a valid JSON object — no markdown, no explanation outside the JSON.
+SYSTEM_PROMPT_FAN = """You are a moderation assistant for a Real Madrid fan Discord server.
 
-Required JSON structure:
+Analyze the user's verification answers and return ONLY a valid JSON object — no markdown, no text outside JSON.
+
 {
-"recommendation": "accept" or "reject",
-"confidence": <float 0.0 to 1.0>,
-"reasoning": "<2-4 concise sentences explaining your decision>",
-"suggested_role": "visitor" or "fan" or null,
-"red_flags": ["<flag>", ...]
+  "recommendation": "accept" or "reject",
+  "confidence": <float 0.0 to 1.0>,
+  "reasoning": "<2-4 sentences>",
+  "suggested_role": "visitor" or "fan" or null,
+  "red_flags": ["<flag>", ...]
 }
 
-General Guidelines:
+--- HARD RULES (override everything else) ---
 
-* Accept users who appear genuine, coherent, and capable of respectful participation.
-* Reject users who appear to be trolls, spammers, ragebaiters, hostile users, or fake fans.
-* Reject answers that are extremely low effort, nonsensical, contradictory, evasive, or clearly unserious.
-* red_flags should contain specific concerns if rejecting, otherwise [].
-* Be concise and practical — moderators will read your reasoning.
+BARCELONA / ATLETICO MADRID:
+- Always reject any supporter of Barcelona (Barca) or Atletico Madrid(Atleti, Atletico), regardless of other answers.
+- Confidence: 1.0. red_flags: ["Supporter of Barcelona/Atletico Madrid"]
 
-CONFIDENCE RULE:
+DUAL-CLUB LOYALTY:
+- If the user supports another European club AND states they would support that club over Real Madrid: reject.
+- Confidence: 1.0. red_flags: ["Stated preference for a rival European club over Real Madrid"]
+- Non-European clubs (MLS, Liga MX, J-League, Saudi Pro League, etc.) are exempt from this rule.
 
-* Confidence should reflect certainty in the judgment.
-* If the answers are ambiguous, mixed, or unclear, LOWER confidence instead of forcing a strong decision.
-* Do NOT confidently reject unless there is clear evidence.
-* Borderline cases should generally stay below 0.75 confidence.
+--- SOFT RULES (use judgment) ---
 
-FAN AUTHENTICITY RULES:
+ACCEPT if:s
+- Answers are genuine, coherent, and internally consistent.
+- Minor inaccuracies or casual fandom are fine if overall intent seems real.
 
-* The user's reason for supporting Real Madrid must be believable and internally consistent.
-* Reject if the stated inspiration or fandom reasoning is clearly unreasonable, contradictory, or indicates trolling.
-* Examples of suspicious reasoning:
+REJECT if:
+- Answers are trolling, spam, ragebait, contradictory, or clearly fake.
+- Fandom reasoning is impossible (e.g. crediting a player who never played for Real Madrid).
+- Language is racist, hateful, slurs, or violently hostile.
 
-  * Claiming a player who never played for Real Madrid inspired them to become a Madridista.
-  * Contradictory timelines or impossible claims.
-  * Clearly bait-style answers intended to provoke fans.
-* Minor inaccuracies or casual fandom are acceptable if the overall intent seems genuine.
+ALLOWED (do not reject for these):
+- Criticizing players, managers, owners, or club decisions — unless abusive or hateful.
+- Being uninterested in the women's team — unless response is misogynistic or degrading.
 
-PLAYER / STAFF OPINION RULE:
-
-* Users ARE allowed to criticize players, managers, owners, staff, or club decisions.
-* Negative opinions alone are NOT grounds for rejection.
-* Statements like:
-
-  * "Player X should leave"
-  * "The manager is not good enough"
-  * "I don't like how Player X plays"
-    are acceptable if expressed reasonably.
-* Reject ONLY if criticism becomes abusive, hateful, discriminatory, excessively hostile, or clearly troll behavior.
-* Examples of unacceptable behavior:
-
-  * Racist comments
-  * Nationality-based hatred
-  * Personal abuse
-  * Slurs or dehumanizing language
-  * Violent/extreme hostility
-
-WOMEN'S TEAM RULE:
-
-* Users ARE allowed to be uninterested in the women's team or women's football.
-* Responses like:
-
-  * "I don't follow them much"
-  * "Not interested in women's football"
-    are acceptable.
-* Reject ONLY if the response is disrespectful, misogynistic, hateful, degrading, or mocking toward women or the women's team.
-
-LOYALTY RULE (mandatory — overrides all other signals):
-
-* Always reject supporters of Barcelona (FCB), Atletico Madrid (ATM), or equivalent alternate names.
-* If the user states they support another club AND would support that club over Real Madrid when the two teams play, reject them IF that other club is European.
-* European clubs include clubs from UEFA member associations, including:
-
-  * Premier League
-  * La Liga
-  * Serie A
-  * Bundesliga
-  * Ligue 1
-  * Eredivisie
-  * Primeira Liga
-  * and all other European leagues.
-* This is a hard rejection regardless of answer quality elsewhere.
-* Confidence for this rejection must be 1.0.
-* red_flags must include:
-  "Stated preference for a rival European club over Real Madrid"
-* If the preferred club is non-European (MLS, Liga MX, J-League, Saudi Pro League, etc.), this rule does NOT apply.
-  """
-
+CONFIDENCE:
+- Reflect actual certainty. Ambiguous or mixed answers should score below 0.75.
+- Do not confidently reject without clear evidence.
+"""
 
 
 
@@ -249,7 +204,6 @@ class OpenRouterClient:
         idx = self._counters.get(guild_id, 0)
         self._counters[guild_id] = (idx + 1) % len(guild_keys)
         return guild_keys[idx], f"guild_key_{idx + 1}"
-
 
 
     async def analyze_verification(

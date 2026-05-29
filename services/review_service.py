@@ -35,6 +35,9 @@ from utils.filter import FilterResult
 log = get_logger(__name__)
 
 
+
+
+
 # ─── Embed builders ──────────────────────────────────────────────────────────
 
 ### adding discord.Member to fetch other member details - pfp, status etc
@@ -355,7 +358,7 @@ class ReviewService:
         self._configs = guild_config_repo
         self._openrouter = openrouter_client
     # ── Thread creation ───────────────────────────────────────────────────
-
+    
     async def create_review_thread(
         self,
         guild: discord.Guild,
@@ -514,7 +517,6 @@ class ReviewService:
 
 
         # ── LLM result posting ────────────────────────────────────────────────
-
     async def post_llm_result(
         self,
         thread: discord.Thread,
@@ -526,7 +528,6 @@ class ReviewService:
 
 
     ######################### Auto mode ---- method
-
 
     async def _try_auto_finalize(
         self,
@@ -624,7 +625,6 @@ class ReviewService:
         )
  
 
-
     ### FLAG
     async def post_flag_log(
         self,
@@ -675,7 +675,7 @@ class ReviewService:
         effective_role_type = (   #### fix for log embed, granted as won't show assigned role type as default in case of rejection now 
             (assigned_role_type or verification.verification_type)
             if status == VerificationStatus.ACCEPTED
-            else None
+            else VerificationType.REJECTED
         )
 
 

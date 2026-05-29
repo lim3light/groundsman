@@ -22,10 +22,11 @@ from utils.filter import FilterResult, check_answers
 log = get_logger(__name__)
 
 
+
 class VerificationService:
     def __init__(self, repo: VerificationRepository) -> None:
         self._repo = repo
-
+    
     async def submit(
         self,
         guild: discord.Guild,

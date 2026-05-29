@@ -15,6 +15,8 @@ from utils.logger import get_logger
 log = get_logger(__name__)
 
 
+
+
 class VerificationRepository:
     def __init__(self, db: AsyncIOMotorDatabase) -> None:
         self._col = db.verifications
@@ -30,6 +32,7 @@ class VerificationRepository:
             verification.verification_type,
         )
         return str(result.inserted_id)
+
 
     async def get_pending(
         self, user_id: str, guild_id: str
@@ -48,7 +51,6 @@ class VerificationRepository:
         return Verification(**doc)
 
     #### fetching previous answers if they exist
-
     async def get_latest_verification(
         self, user_id: str, guild_id: str,
     ) -> Optional[Verification]:
@@ -67,7 +69,6 @@ class VerificationRepository:
         doc.pop("_id", None)
 
         return Verification(**doc)
-
 
 
 
@@ -101,7 +102,6 @@ class VerificationRepository:
                 }
             },
         )
-
     async def resolve(
         self,
         thread_id: str,

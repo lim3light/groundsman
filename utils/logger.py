@@ -2,6 +2,7 @@ import logging
 import sys
 from pathlib import Path
 
+from logging.handlers import RotatingFileHandler
 
 LOG_DIR = Path("logs")
 LOG_DIR.mkdir(exist_ok=True)
@@ -26,7 +27,13 @@ def get_logger(name: str) -> logging.Logger:
     stdout_handler.setFormatter(fmt)
 
     # file handler (DEBUG+)
-    file_handler = logging.FileHandler(LOG_DIR / "bot.log", encoding="utf-8")
+    # file_handler = logging.FileHandler(LOG_DIR / "bot.log", encoding="utf-8")
+    file_handler = RotatingFileHandler(
+    LOG_DIR / "bot.log",
+    maxBytes=10 * 1024 * 1024,  # 10MB per file
+    backupCount=5,               # keep 5 rotated files
+    encoding="utf-8",
+)
     file_handler.setLevel(logging.DEBUG)
     file_handler.setFormatter(fmt)
 
