@@ -445,7 +445,7 @@ class SetupCog(commands.Cog, name="Setup"):
     )
     @is_owner_or_admin()
     async def configure_view(self, interaction: discord.Interaction) -> None:
-        await interaction.response.defer(ephemeral=True)
+        await interaction.response.defer()
     
         guild = interaction.guild
         config = await self.bot.guild_config_repo.get(str(guild.id))
@@ -477,9 +477,8 @@ class SetupCog(commands.Cog, name="Setup"):
             timestamp=config.updated_at,
         )
     
-        # ── Roles ──────────────────────────────────────────────────────
         embed.add_field(
-            name="🎭 Verification Roles",
+            name="Verification Roles",
             value=(
                 f"Visitor: {role_mention(config.visitor_role_id)}\n"
                 f"Fan: {role_mention(config.fan_role_id)}\n"
@@ -488,19 +487,18 @@ class SetupCog(commands.Cog, name="Setup"):
             inline=False,
         )
         embed.add_field(
-            name="🗑️ Roles Stripped on Completion",
+            name="Roles Stripped on Completion",
             value=roles_list(config.roles_to_remove),
             inline=False,
         )
         embed.add_field(
-            name="🔔 Mod Roles (pinged)",
+            name="Mod Roles (pinged)",
             value=roles_list(config.mod_role_ids),
             inline=False,
         )
     
-        # ── Channels ───────────────────────────────────────────────────
         embed.add_field(
-            name="📺 Channels",
+            name="Channels",
             value=(
                 f"Verification: {channel_mention(config.verification_channel_id)}\n"
                 f"Mod Review: {channel_mention(config.mod_review_channel_id)}\n"
@@ -510,10 +508,9 @@ class SetupCog(commands.Cog, name="Setup"):
             inline=False,
         )
     
-        # ── AI / Auto-mode ─────────────────────────────────────────────
-        auto_status = "✅ Enabled" if config.auto_mode else "❌ Disabled"
+        auto_status = "Enabled" if config.auto_mode else "Disabled"
         embed.add_field(
-            name="🤖 Auto-moderation",
+            name="Auto-moderation",
             value=(
                 f"Status: **{auto_status}**\n"
                 f"Confidence Threshold: **{config.auto_confidence_threshold * 100:.0f}%**\n"
@@ -521,17 +518,14 @@ class SetupCog(commands.Cog, name="Setup"):
             ),
             inline=False,
         )
-    
-        # ── Word Limits ────────────────────────────────────────────────
         embed.add_field(
-            name="✏️ Word Limits",
+            name="Word Limits",
             value=f"Min: **{config.word_min}** — Max: **{config.word_max}**",
             inline=False,
         )
     
-        # ── Questions (counts only — full list would blow the embed) ───
         embed.add_field(
-            name="❓ Questions Configured",
+            name="Questions Configured",
             value=(
                 f"Visitor: **{len(config.visitor_questions)}** question(s)\n"
                 f"Fan: **{len(config.fan_questions)}** question(s)"
@@ -541,7 +535,7 @@ class SetupCog(commands.Cog, name="Setup"):
     
         embed.set_footer(text=f"Guild ID: {config.guild_id} · Last updated")
     
-        await interaction.followup.send(embed=embed, ephemeral=True)
+        await interaction.followup.send(embed=embed)
         log.info("configure view fetched: guild=%s by=%s", guild.id, interaction.user)
     
     ### setup for cogs
