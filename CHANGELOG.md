@@ -18,7 +18,7 @@ Use this section for every merge or local change worth remembering; roll entries
 - Added `VerificationType.REJECTED` sentinel so rejected users are also fast-tracked correctly on return (previously `final_role_type` was always `None` on rejection, blocking fast-track).
 - Added `ReviewMethod.FAST_TRACK` to distinguish bot-automated fast-track decisions from LLM and manual decisions in the DB and log channel.
 - Fixed `assigned_role_type = None` on rejection paths in `AIConfirmView._finalize()`, `ReviewView.handle_manual_decision()`, and `ReviewCog.reject` — all now pass `VerificationType.REJECTED` so `final_role_type` is always populated after resolution.
-
+- added `/configure view` in `setup_cog.py` to fetch current config for the server
 
 ### 2026-05-28
 - Added `/configure mod_roles`, the roles to be pinged in a case an answer triggers filters and in review threads with initial view

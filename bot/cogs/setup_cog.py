@@ -437,8 +437,115 @@ class SetupCog(commands.Cog, name="Setup"):
             f"Word limits updated: min={minimum}, max={maximum}",
         )
 
-### setup for cogs
 
+
+    @configure_group.command(
+    name="view",
+    description="Display the current configuration for this server",
+    )
+    @is_owner_or_admin()
+    async def configure_view(self, interaction: discord.Interaction) -> None:
+        await interaction.response.defer(ephemeral=True)
+    
+        guild = interaction.guild
+        config = await self.bot.guild_config_repo.get(str(guild.id))
+    
+        def role_mention(role_id: Optional[str]) -> str:
+            if not role_id:
+                return "`not set`"
+            role = guild.get_role(int(role_id))
+            return role.mention if role else f"`{role_id}` *(not found)*"
+    
+        def channel_mention(channel_id: Optional[str]) -> str:
+            if not channel_id:
+                return "`not set`"
+            ch = guild.get_channel(int(channel_id))
+            return ch.mention if ch else f"`{channel_id}` *(not found)*"
+    
+        def roles_list(role_ids: list[str]) -> str:
+            if not role_ids:
+                return "`none`"
+            parts = []
+            for rid in role_ids:
+                role = guild.get_role(int(rid))
+                parts.append(role.mention if role else f"`{rid}` *(not found)*")
+            return "\n".join(parts)
+    
+        embed = discord.Embed(
+            title=f"Server Configuration — {guild.name}",
+            colour=discord.Colour.blurple(),
+            timestamp=config.updated_at,
+        )
+    
+        # ── Roles ──────────────────────────────────────────────────────
+        embed.add_field(
+            name="🎭 Verification Roles",
+            value=(
+                f"Visitor: {role_mention(config.visitor_role_id)}\n"
+                f"Fan: {role_mention(config.fan_role_id)}\n"
+                f"Rejected: {role_mention(config.rejected_role_id)}"
+            ),
+            inline=False,
+        )
+        embed.add_field(
+            name="🗑️ Roles Stripped on Completion",
+            value=roles_list(config.roles_to_remove),
+            inline=False,
+        )
+        embed.add_field(
+            name="🔔 Mod Roles (pinged)",
+            value=roles_list(config.mod_role_ids),
+            inline=False,
+        )
+    
+        # ── Channels ───────────────────────────────────────────────────
+        embed.add_field(
+            name="📺 Channels",
+            value=(
+                f"Verification: {channel_mention(config.verification_channel_id)}\n"
+                f"Mod Review: {channel_mention(config.mod_review_channel_id)}\n"
+                f"Log: {channel_mention(config.log_channel_id)}\n"
+                f"Welcome: {channel_mention(config.welcome_channel_id)}"
+            ),
+            inline=False,
+        )
+    
+        # ── AI / Auto-mode ─────────────────────────────────────────────
+        auto_status = "✅ Enabled" if config.auto_mode else "❌ Disabled"
+        embed.add_field(
+            name="🤖 Auto-moderation",
+            value=(
+                f"Status: **{auto_status}**\n"
+                f"Confidence Threshold: **{config.auto_confidence_threshold * 100:.0f}%**\n"
+                f"OpenRouter Keys: **{len(config.openrouter_keys)}** configured"
+            ),
+            inline=False,
+        )
+    
+        # ── Word Limits ────────────────────────────────────────────────
+        embed.add_field(
+            name="✏️ Word Limits",
+            value=f"Min: **{config.word_min}** — Max: **{config.word_max}**",
+            inline=False,
+        )
+    
+        # ── Questions (counts only — full list would blow the embed) ───
+        embed.add_field(
+            name="❓ Questions Configured",
+            value=(
+                f"Visitor: **{len(config.visitor_questions)}** question(s)\n"
+                f"Fan: **{len(config.fan_questions)}** question(s)"
+            ),
+            inline=False,
+        )
+    
+        embed.set_footer(text=f"Guild ID: {config.guild_id} · Last updated")
+    
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        log.info("configure view fetched: guild=%s by=%s", guild.id, interaction.user)
+    
+    ### setup for cogs
+    
 
 async def setup(bot: VerificationBot) -> None:
     await bot.add_cog(SetupCog(bot))
