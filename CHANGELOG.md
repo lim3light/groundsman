@@ -14,6 +14,7 @@ Use this section for every merge or local change worth remembering; roll entries
 - Added per-guild `fast_track_enabled` config, defaulting to enabled to preserve existing behavior.
 - Added `/configure fast_track enabled:<bool>` to toggle returning-user fast-track without deleting old verification data.
 - `/configure view` now shows whether fast-track is enabled.
+- Pagination for configure view, now the 2nd page shows current set of questions
 
 ### 2026-05-30
 - Added fast-track verification for returning users.

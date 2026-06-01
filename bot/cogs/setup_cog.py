@@ -15,6 +15,172 @@ if TYPE_CHECKING:
 log = get_logger(__name__)
 
 
+######### pagination for config view so it allows to read questions currently set
+def _build_config_pages(
+    guild: discord.Guild,
+    config: "GuildConfig",
+) -> list[discord.Embed]:
+    """Returns a list of embeds — one per config page."""
+
+    def role_mention(role_id: Optional[str]) -> str:
+        if not role_id:
+            return "`not set`"
+        role = guild.get_role(int(role_id))
+        return role.mention if role else f"`{role_id}` *(deleted)*"
+
+    def channel_mention(channel_id: Optional[str]) -> str:
+        if not channel_id:
+            return "`not set`"
+        ch = guild.get_channel(int(channel_id))
+        return ch.mention if ch else f"`{channel_id}` *(deleted)*"
+
+    def roles_list(role_ids: list[str]) -> str:
+        if not role_ids:
+            return "`none`"
+        parts = []
+        for rid in role_ids:
+            role = guild.get_role(int(rid))
+            parts.append(role.mention if role else f"`{rid}` *(deleted)*")
+        return "\n".join(parts)
+
+    def questions_block(questions: list[str]) -> str:
+        if not questions:
+            return "`not configured`"
+        return "\n".join(f"`{i}.` {q}" for i, q in enumerate(questions, start=1))
+
+    #  Page 1: Server config 
+    p1 = discord.Embed(
+        title=f"Server Configuration — {guild.name}",
+        colour=discord.Colour.blurple(),
+        timestamp=config.updated_at,
+    )
+    p1.add_field(
+        name="Verification Roles",
+        value=(
+            f"Visitor: {role_mention(config.visitor_role_id)}\n"
+            f"Fan: {role_mention(config.fan_role_id)}\n"
+            f"Rejected: {role_mention(config.rejected_role_id)}"
+        ),
+        inline=False,
+    )
+    p1.add_field(
+        name="Roles Stripped on Completion",
+        value=roles_list(config.roles_to_remove),
+        inline=False,
+    )
+    p1.add_field(
+        name="Mod Roles (pinged)",
+        value=roles_list(config.mod_role_ids),
+        inline=False,
+    )
+    p1.add_field(
+        name="Channels",
+        value=(
+            f"Verification: {channel_mention(config.verification_channel_id)}\n"
+            f"Mod Review: {channel_mention(config.mod_review_channel_id)}\n"
+            f"Log: {channel_mention(config.log_channel_id)}\n"
+            f"Welcome: {channel_mention(config.welcome_channel_id)}"
+        ),
+        inline=False,
+    )
+    auto_status = "Enabled" if config.auto_mode else "Disabled"
+    fast_track_status = "Enabled" if config.fast_track_enabled else "Disabled"
+    p1.add_field(
+        name="Automation",
+        value=(
+            f"Auto-moderation: **{auto_status}**\n"
+            f"Confidence Threshold: **{config.auto_confidence_threshold * 100:.0f}%**\n"
+            f"Fast-track: **{fast_track_status}**\n"
+            f"OpenRouter Keys: **{len(config.openrouter_keys)}** configured"
+        ),
+        inline=False,
+    )
+    p1.add_field(
+        name="Word Limits",
+        value=f"Min: **{config.word_min}** — Max: **{config.word_max}**",
+        inline=False,
+    )
+    p1.set_footer(text=f"Page 1/2 · Guild ID: {config.guild_id} · Last updated")
+
+    #  Page 2: Questions 
+    p2 = discord.Embed(
+        title=f"Verification Questions — {guild.name}",
+        colour=discord.Colour.blurple(),
+        timestamp=config.updated_at,
+    )
+    p2.add_field(
+        name=f"Visitor Questions ({len(config.visitor_questions)})",
+        value=questions_block(config.visitor_questions),
+        inline=False,
+    )
+    p2.add_field(
+        name=f"Fan Questions ({len(config.fan_questions)})",
+        value=questions_block(config.fan_questions),
+        inline=False,
+    )
+    p2.set_footer(text=f"Page 2/2 · Guild ID: {config.guild_id} · Last updated")
+
+    return [p1, p2]
+
+
+class ConfigPagesView(discord.ui.View):
+    """
+    Stateless two-button paginator scoped to the invoking user.
+    Times out after 5 minutes — ephemeral messages don't need cleanup.
+    """
+
+    def __init__(self, pages: list[discord.Embed], author_id: int) -> None:
+        super().__init__(timeout=300)
+        self._pages = pages
+        self._author_id = author_id
+        self._current = 0
+        self._update_buttons()
+
+    def _update_buttons(self) -> None:
+        self.prev_btn.disabled = self._current == 0
+        self.next_btn.disabled = self._current == len(self._pages) - 1
+
+    async def _check_author(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self._author_id:
+            await interaction.response.send_message(
+                "This menu belongs to someone else.", ephemeral=True
+            )
+            return False
+        return True
+
+    @discord.ui.button(label="<< Prev", style=discord.ButtonStyle.danger)
+    async def prev_btn(
+        self, interaction: discord.Interaction, button: discord.ui.Button
+    ) -> None:
+        if not await self._check_author(interaction):
+            return
+        self._current -= 1
+        self._update_buttons()
+        await interaction.response.edit_message(
+            embed=self._pages[self._current], view=self
+        )
+
+    @discord.ui.button(label="Next >>", style=discord.ButtonStyle.success)
+    async def next_btn(
+        self, interaction: discord.Interaction, button: discord.ui.Button
+    ) -> None:
+        if not await self._check_author(interaction):
+            return
+        self._current += 1
+        self._update_buttons()
+        await interaction.response.edit_message(
+            embed=self._pages[self._current], view=self
+        )
+
+    async def on_timeout(self) -> None:
+        for item in self.children:
+            item.disabled = True  # type: ignore[attr-defined]
+
+
+
+
+
+
 class SetupCog(commands.Cog, name="Setup"):
     """Admin commands for configuring the verification bot."""
 
@@ -468,108 +634,122 @@ class SetupCog(commands.Cog, name="Setup"):
             f"Word limits updated: min={minimum}, max={maximum}",
         )
 
-
-
     @configure_group.command(
     name="view",
-    description="Display the current configuration for this server",
+        description="Display the current configuration for this server",
     )
     @is_owner_or_admin()
     async def configure_view(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer()
-    
+
         guild = interaction.guild
         config = await self.bot.guild_config_repo.get(str(guild.id))
-    
-        def role_mention(role_id: Optional[str]) -> str:
-            if not role_id:
-                return "`not set`"
-            role = guild.get_role(int(role_id))
-            return role.mention if role else f"`{role_id}` *(not found)*"
-    
-        def channel_mention(channel_id: Optional[str]) -> str:
-            if not channel_id:
-                return "`not set`"
-            ch = guild.get_channel(int(channel_id))
-            return ch.mention if ch else f"`{channel_id}` *(not found)*"
-    
-        def roles_list(role_ids: list[str]) -> str:
-            if not role_ids:
-                return "`none`"
-            parts = []
-            for rid in role_ids:
-                role = guild.get_role(int(rid))
-                parts.append(role.mention if role else f"`{rid}` *(not found)*")
-            return "\n".join(parts)
-    
-        embed = discord.Embed(
-            title=f"Server Configuration — {guild.name}",
-            colour=discord.Colour.blurple(),
-            timestamp=config.updated_at,
-        )
-    
-        embed.add_field(
-            name="Verification Roles",
-            value=(
-                f"Visitor: {role_mention(config.visitor_role_id)}\n"
-                f"Fan: {role_mention(config.fan_role_id)}\n"
-                f"Rejected: {role_mention(config.rejected_role_id)}"
-            ),
-            inline=False,
-        )
-        embed.add_field(
-            name="Roles Stripped on Completion",
-            value=roles_list(config.roles_to_remove),
-            inline=False,
-        )
-        embed.add_field(
-            name="Mod Roles (pinged)",
-            value=roles_list(config.mod_role_ids),
-            inline=False,
-        )
-    
-        embed.add_field(
-            name="Channels",
-            value=(
-                f"Verification: {channel_mention(config.verification_channel_id)}\n"
-                f"Mod Review: {channel_mention(config.mod_review_channel_id)}\n"
-                f"Log: {channel_mention(config.log_channel_id)}\n"
-                f"Welcome: {channel_mention(config.welcome_channel_id)}"
-            ),
-            inline=False,
-        )
-    
-        auto_status = "Enabled" if config.auto_mode else "Disabled"
-        fast_track_status = "Enabled" if config.fast_track_enabled else "Disabled"
-        embed.add_field(
-            name="Automation",
-            value=(
-                f"Auto-moderation: **{auto_status}**\n"
-                f"Confidence Threshold: **{config.auto_confidence_threshold * 100:.0f}%**\n"
-                f"Fast-track: **{fast_track_status}**\n"
-                f"OpenRouter Keys: **{len(config.openrouter_keys)}** configured"
-            ),
-            inline=False,
-        )
-        embed.add_field(
-            name="Word Limits",
-            value=f"Min: **{config.word_min}** — Max: **{config.word_max}**",
-            inline=False,
-        )
-    
-        embed.add_field(
-            name="Questions Configured",
-            value=(
-                f"Visitor: **{len(config.visitor_questions)}** question(s)\n"
-                f"Fan: **{len(config.fan_questions)}** question(s)"
-            ),
-            inline=False,
-        )
-    
-        embed.set_footer(text=f"Guild ID: {config.guild_id} · Last updated")
-    
-        await interaction.followup.send(embed=embed)
+
+        pages = _build_config_pages(guild, config)
+        view = ConfigPagesView(pages=pages, author_id=interaction.user.id)
+        await interaction.followup.send(embed=pages[0], view=view)
         log.info("configure view fetched: guild=%s by=%s", guild.id, interaction.user)
+
+    # @configure_group.command(
+    # name="view",
+    # description="Display the current configuration for this server",
+    # )
+    # @is_owner_or_admin()
+    # async def configure_view(self, interaction: discord.Interaction) -> None:
+    #     await interaction.response.defer()
+    
+    #     guild = interaction.guild
+    #     config = await self.bot.guild_config_repo.get(str(guild.id))
+    
+    #     def role_mention(role_id: Optional[str]) -> str:
+    #         if not role_id:
+    #             return "`not set`"
+    #         role = guild.get_role(int(role_id))
+    #         return role.mention if role else f"`{role_id}` *(not found)*"
+    
+    #     def channel_mention(channel_id: Optional[str]) -> str:
+    #         if not channel_id:
+    #             return "`not set`"
+    #         ch = guild.get_channel(int(channel_id))
+    #         return ch.mention if ch else f"`{channel_id}` *(not found)*"
+    
+    #     def roles_list(role_ids: list[str]) -> str:
+    #         if not role_ids:
+    #             return "`none`"
+    #         parts = []
+    #         for rid in role_ids:
+    #             role = guild.get_role(int(rid))
+    #             parts.append(role.mention if role else f"`{rid}` *(not found)*")
+    #         return "\n".join(parts)
+    
+    #     embed = discord.Embed(
+    #         title=f"Server Configuration — {guild.name}",
+    #         colour=discord.Colour.blurple(),
+    #         timestamp=config.updated_at,
+    #     )
+    
+    #     embed.add_field(
+    #         name="Verification Roles",
+    #         value=(
+    #             f"Visitor: {role_mention(config.visitor_role_id)}\n"
+    #             f"Fan: {role_mention(config.fan_role_id)}\n"
+    #             f"Rejected: {role_mention(config.rejected_role_id)}"
+    #         ),
+    #         inline=False,
+    #     )
+    #     embed.add_field(
+    #         name="Roles Stripped on Completion",
+    #         value=roles_list(config.roles_to_remove),
+    #         inline=False,
+    #     )
+    #     embed.add_field(
+    #         name="Mod Roles (pinged)",
+    #         value=roles_list(config.mod_role_ids),
+    #         inline=False,
+    #     )
+    
+    #     embed.add_field(
+    #         name="Channels",
+    #         value=(
+    #             f"Verification: {channel_mention(config.verification_channel_id)}\n"
+    #             f"Mod Review: {channel_mention(config.mod_review_channel_id)}\n"
+    #             f"Log: {channel_mention(config.log_channel_id)}\n"
+    #             f"Welcome: {channel_mention(config.welcome_channel_id)}"
+    #         ),
+    #         inline=False,
+    #     )
+    
+    #     auto_status = "Enabled" if config.auto_mode else "Disabled"
+    #     fast_track_status = "Enabled" if config.fast_track_enabled else "Disabled"
+    #     embed.add_field(
+    #         name="Automation",
+    #         value=(
+    #             f"Auto-moderation: **{auto_status}**\n"
+    #             f"Confidence Threshold: **{config.auto_confidence_threshold * 100:.0f}%**\n"
+    #             f"Fast-track: **{fast_track_status}**\n"
+    #             f"OpenRouter Keys: **{len(config.openrouter_keys)}** configured"
+    #         ),
+    #         inline=False,
+    #     )
+    #     embed.add_field(
+    #         name="Word Limits",
+    #         value=f"Min: **{config.word_min}** — Max: **{config.word_max}**",
+    #         inline=False,
+    #     )
+    
+    #     embed.add_field(
+    #         name="Questions Configured",
+    #         value=(
+    #             f"Visitor: **{len(config.visitor_questions)}** question(s)\n"
+    #             f"Fan: **{len(config.fan_questions)}** question(s)"
+    #         ),
+    #         inline=False,
+    #     )
+    
+    #     embed.set_footer(text=f"Guild ID: {config.guild_id} · Last updated")
+    
+    #     await interaction.followup.send(embed=embed)
+    #     log.info("configure view fetched: guild=%s by=%s", guild.id, interaction.user)
     
     ### setup for cogs
     
