@@ -89,6 +89,7 @@ class GuildConfig(BaseModel):
     visitor_role_id: Optional[str] = None
     fan_role_id: Optional[str] = None
     rejected_role_id: Optional[str] = None
+    fast_track_enabled: bool = True
     auto_mode: bool = False
     auto_confidence_threshold: float = 0.75
     verification_channel_id: Optional[str] = None
