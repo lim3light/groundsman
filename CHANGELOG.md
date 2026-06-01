@@ -10,6 +10,11 @@ All notable changes to the Verification Bot will be documented here.
 
 Use this section for every merge or local change worth remembering; roll entries into a versioned block when you tag a release.
 
+### 2026-06-01
+- Added per-guild `fast_track_enabled` config, defaulting to enabled to preserve existing behavior.
+- Added `/configure fast_track enabled:<bool>` to toggle returning-user fast-track without deleting old verification data.
+- `/configure view` now shows whether fast-track is enabled.
+
 ### 2026-05-30
 - Added fast-track verification for returning users.
 - If a user has a previous verified record (`final_role_type` is set), they skip the mod review queue entirely — role is assigned automatically based on their last outcome (fan, visitor, or rejected).

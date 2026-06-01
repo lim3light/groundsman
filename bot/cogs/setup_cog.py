@@ -264,6 +264,37 @@ class SetupCog(commands.Cog, name="Setup"):
             config.auto_confidence_threshold,
         )
 
+    @configure_group.command(
+        name="fast_track",
+        description="Enable or disable returning-user fast-track decisions",
+    )
+    @is_owner_or_admin()
+    @app_commands.describe(
+        enabled="True to auto-apply previous decisions, False to force normal review",
+    )
+    async def configure_fast_track(
+        self,
+        interaction: discord.Interaction,
+        enabled: bool,
+    ) -> None:
+        await interaction.response.defer()
+
+        config = await self.bot.guild_config_repo.get(str(interaction.guild.id))
+        config.fast_track_enabled = enabled
+        await self.bot.guild_config_repo.upsert(config)
+
+        status = "**ENABLED**" if enabled else "**DISABLED**"
+        await interaction.followup.send(
+            f"Fast-track verification is now {status}.\n"
+            f"{'Returning users with previous decisions will be processed automatically.' if enabled else 'Returning users will go through the normal review thread.'}",
+        )
+
+        log.info(
+            "Fast-track updated: guild=%s enabled=%s",
+            interaction.guild.id,
+            enabled,
+        )
+
 
 
 
@@ -509,11 +540,13 @@ class SetupCog(commands.Cog, name="Setup"):
         )
     
         auto_status = "Enabled" if config.auto_mode else "Disabled"
+        fast_track_status = "Enabled" if config.fast_track_enabled else "Disabled"
         embed.add_field(
-            name="Auto-moderation",
+            name="Automation",
             value=(
-                f"Status: **{auto_status}**\n"
+                f"Auto-moderation: **{auto_status}**\n"
                 f"Confidence Threshold: **{config.auto_confidence_threshold * 100:.0f}%**\n"
+                f"Fast-track: **{fast_track_status}**\n"
                 f"OpenRouter Keys: **{len(config.openrouter_keys)}** configured"
             ),
             inline=False,

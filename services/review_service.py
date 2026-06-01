@@ -384,7 +384,8 @@ class ReviewService:
 
         # ── Fast-track: returning user with a resolved previous record ────────
         if (
-            previous_verification is not None
+            config.fast_track_enabled
+            and previous_verification is not None
             and previous_verification.final_role_type is not None
             and bool(
                 config.fan_role_id if previous_verification.final_role_type == VerificationType.FAN
@@ -479,6 +480,17 @@ class ReviewService:
             )
             return thread
         # ── End fast-track ────────────────────────────────────────────────────
+
+        if (
+            not config.fast_track_enabled
+            and previous_verification is not None
+            and previous_verification.final_role_type is not None
+        ):
+            log.info(
+                "Fast-track skipped because it is disabled: user=%s previous_role=%s",
+                verification.user_id,
+                previous_verification.final_role_type.value,
+            )
 
         # Normal flow continues unchanged from here
         try:
