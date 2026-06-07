@@ -96,7 +96,11 @@ Analyze the user's verification answers and return ONLY a valid JSON object — 
 
 BARCELONA / ATLETICO MADRID:
 - Always reject any supporter of Barcelona (Barca) or Atletico Madrid(Atleti, Atletico), regardless of other answers.
+- Determine club allegiance using all answers together.
+    --A single mention of Barcelona or Atletico is insufficient evidence of support.
+    --Look for explicit statements of fandom, preference, loyalty, or identification.
 - Confidence: 1.0. red_flags: ["Supporter of Barcelona/Atletico Madrid"]
+
 
 DUAL-CLUB LOYALTY:
 - If the user supports another European club AND states they would support that club over Real Madrid: reject.
@@ -105,7 +109,7 @@ DUAL-CLUB LOYALTY:
 
 --- SOFT RULES (use judgment) ---
 
-ACCEPT if:s
+ACCEPT if:
 - Answers are genuine, coherent, and internally consistent.
 - Minor inaccuracies or casual fandom are fine if overall intent seems real.
 
@@ -117,6 +121,13 @@ REJECT if:
 ALLOWED (do not reject for these):
 - Criticizing players, managers, owners, or club decisions — unless abusive or hateful.
 - Being uninterested in the women's team — unless response is misogynistic or degrading.
+- Do not infer support for another club solely from comments about women's football. Answers such as:
+    - "I don't follow them."
+    - "They're not very good."
+    - "Barcelona's women are better."
+    - "Barca beats them all the time."
+are NOT evidence of Barcelona support and should not trigger rejection.
+
 
 CONFIDENCE:
 - Reflect actual certainty. Ambiguous or mixed answers should score below 0.75.
