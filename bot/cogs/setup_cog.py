@@ -79,7 +79,8 @@ def _build_config_pages(
             f"Verification: {channel_mention(config.verification_channel_id)}\n"
             f"Mod Review: {channel_mention(config.mod_review_channel_id)}\n"
             f"Log: {channel_mention(config.log_channel_id)}\n"
-            f"Welcome: {channel_mention(config.welcome_channel_id)}"
+            f"Welcome: {channel_mention(config.welcome_channel_id)}\n"
+            f"Thread for Public Log: {channel_mention(config.public_log_channel_id)}"
         ),
         inline=False,
     )
@@ -373,7 +374,7 @@ class SetupCog(commands.Cog, name="Setup"):
     ########### mod ids to ping
     @configure_group.command(name="mod_roles", description="Roles to ping for new verifications and content flags")
     @app_commands.describe(
-        role1="First mod role",
+        role1="First mod role (optional)",
         role2="Second mod role (optional)",
         role3="Third mod role (optional)",
         role4="Fourth mod role (optional)",
@@ -382,7 +383,7 @@ class SetupCog(commands.Cog, name="Setup"):
     async def configure_mod_roles(
         self,
         interaction: discord.Interaction,
-        role1: discord.Role,
+        role1: Optional[discord.Role] = None,
         role2: Optional[discord.Role] = None,
         role3: Optional[discord.Role] = None,
         role4: Optional[discord.Role] = None,
@@ -518,6 +519,7 @@ class SetupCog(commands.Cog, name="Setup"):
         mod_review="Channel where review threads will be created",
         log_channel="Channel for decision logs",
         welcome_channel="Channel for welcome messages on acceptance",
+        public_logs_channel="Thread for public logs created under this channel",
     )
     async def configure_channels(
         self,
@@ -525,18 +527,22 @@ class SetupCog(commands.Cog, name="Setup"):
         mod_review: discord.TextChannel,
         log_channel: discord.TextChannel,
         welcome_channel: discord.TextChannel,
+        public_logs_channel: discord.TextChannel,
     ) -> None:
         await interaction.response.defer()
         config = await self.bot.guild_config_repo.get(str(interaction.guild.id))
         config.mod_review_channel_id = str(mod_review.id)
         config.log_channel_id = str(log_channel.id)
         config.welcome_channel_id = str(welcome_channel.id)
+        config.public_log_channel_id = str(public_logs_channel.id)
+
         await self.bot.guild_config_repo.upsert(config)
         await interaction.followup.send(
             f"Channels configured:\n"
             f"• Mod Review: {mod_review.mention}\n"
             f"• Log: {log_channel.mention}\n"
-            f"• Welcome: {welcome_channel.mention}",
+            f"• Welcome: {welcome_channel.mention}\n"
+            f"• Thread for Public Log: {public_logs_channel.mention}"
         )
 
     ########### adding questions for visitors and fans ###########

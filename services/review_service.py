@@ -300,10 +300,10 @@ def _welcome_embed(
 ) -> discord.Embed:
     v_label = "Madridista" if verification_type == VerificationType.FAN else "Visitor"
     embed = discord.Embed(
-        title="Welcome! 🎉",
+        title=f"Welcome! 🎉",
         description=(
-            f"Please welcome {member.mention} to the server "
-            f"as a verified **{v_label}**!\n\n"
+            f"Please welcome {member.mention} to the server. \n"
+            # f"as a verified **{v_label}**!\n\n"
             "Check out the channels and feel free to introduce yourself."
         ),
         colour=discord.Colour.gold(),
@@ -311,8 +311,6 @@ def _welcome_embed(
     )
     embed.set_thumbnail(url=member.display_avatar.url)
     return embed
-
-
 
 
 ###### flagging if there are any slurs, links in asnwers
@@ -439,6 +437,7 @@ class ReviewService:
             # Post embed + mod ping (no ReviewView controls)
             embed = _fast_track_embed(verification, previous_verification, member)
             await thread.send(embed=embed)
+            await thread.send("@here")      
             ping = _mod_ping(config)
             if ping:
                 await thread.send(
@@ -448,7 +447,7 @@ class ReviewService:
                 )
 
             # Run role assignment, log, welcome, archive concurrently
-            results = await asyncio.gather(
+            side_effects = [
                 self._assign_role(
                     guild, member, fast_status,
                     previous_verification.final_role_type, config
@@ -462,10 +461,14 @@ class ReviewService:
                     previous_verification.final_role_type, fast_status, config
                 ),
                 self._archive_thread(thread),
-                return_exceptions=True,
-            )
-
+            ]
             labels = ["role_assign", "log_post", "welcome_post", "thread_archive"]
+
+            if fast_status == VerificationStatus.REJECTED:
+                side_effects.append(self._post_rejection_notice(guild, member, config))
+                labels.append("rejection_notice")
+
+            results = await asyncio.gather(*side_effects, return_exceptions=True)
             for label, result in zip(labels, results):
                 if isinstance(result, Exception):
                     log.error(
@@ -505,6 +508,7 @@ class ReviewService:
 
         embed = _submission_embed(verification, previous_verification, member)
         await thread.send(embed=embed, view=review_view)
+        await thread.send("@here")      
         ping = _mod_ping(config)
         if ping:
             await thread.send(ping)
@@ -650,7 +654,8 @@ class ReviewService:
         channel = guild.get_channel(int(config.log_channel_id))
         if not isinstance(channel, discord.TextChannel):
             return
-        await channel.send(embed=_flag_log_embed(user, filter_result))
+        await channel.send(content="@here", embed=_flag_log_embed(user, filter_result))
+        
         ping = _mod_ping(config)
         if ping:
             await channel.send(ping)
@@ -720,19 +725,24 @@ class ReviewService:
                 )
 
         # 3. Run all side effects concurrently
-        results = await asyncio.gather(
+        side_effects = [
             self._assign_role(guild, member, status, effective_role_type, config),
             self._post_log(guild, verification, status, reviewed_by, method, config),
             self._post_welcome(guild, member, effective_role_type, status, config),
             self._archive_thread(thread),
-            return_exceptions=True,
-        )
-
-        # Log any individual failures without re-raising
+        ]
         labels = ["role_assign", "log_post", "welcome_post", "thread_archive"]
+
+        if status == VerificationStatus.REJECTED:
+            side_effects.append(self._post_rejection_notice(guild, member, config))
+            labels.append("rejection_notice")
+
+        results = await asyncio.gather(*side_effects, return_exceptions=True)
+
         for label, result in zip(labels, results):
             if isinstance(result, Exception):
                 log.error("finalize() side-effect '%s' failed: %s", label, result)
+
 
         log.info(
             "Verification finalized: user=%s status=%s method=%s by=%s",
@@ -838,3 +848,110 @@ class ReviewService:
 
     async def _archive_thread(self, thread: discord.Thread) -> None:
         await thread.edit(archived=True, locked=True)
+
+
+
+    ##### FOR CHANNEL CHANEELELEL
+    
+    async def _post_rejection_notice(
+        self,
+        guild: discord.Guild,
+        member: Optional[discord.Member],
+        config: GuildConfig,
+            ) -> None:
+        """Ping rejected user in verification channel."""
+        if member is None or not config.public_log_channel_id:
+            return
+        channel = guild.get_channel(int(config.public_log_channel_id))
+        if not isinstance(channel, discord.TextChannel):
+            return
+
+        embed = discord.Embed(
+            title=f"Verification Update:",
+            description=(
+                f"Your verification was reviewed and was not approved. You still have access to visitor section.\n\n"
+            ),
+            colour=discord.Colour.red(),
+        )
+
+        # view = discord.ui.View(timeout=None)
+        # if config.verification_message_id:
+        #     jump_url = (
+        #         f"https://discord.com/channels/{guild.id}"
+        #         f"/{config.verification_channel_id}"
+        #         f"/{config.verification_message_id}"
+        #     )
+            # view.add_item(discord.ui.Button(
+            #     label="Reapply",
+            #     url=jump_url,
+            #     style=discord.ButtonStyle.link,
+            #     emoji="🔄",
+            # ))
+
+        await channel.send(
+            content=member.mention,
+            embed=embed,
+            # view=view if view.children else None,
+        )
+        log.info("Rejection notice sent: user=%s guild=%s", member.id, guild.id)
+
+
+    # """for public logs in thread"""
+
+    # async def _get_or_create_public_log_thread(
+    #     self,
+    #     guild: discord.Guild,
+    #     config: GuildConfig,
+    # ) -> Optional[discord.Thread]:
+    #     channel = guild.get_channel(int(config.public_log_channel_id))
+    #     if not isinstance(channel, discord.TextChannel):
+    #         return None
+
+    #     if config.public_log_channel_id:
+    #         try:
+    #             thread = await guild.fetch_channel(int(config.public_log_channel_id))
+    #             if isinstance(thread, discord.Thread):
+    #                 if thread.archived:
+    #                     await thread.edit(archived=False)
+    #                 return thread
+    #         except discord.HTTPException:
+    #             pass  # thread deleted or inaccessible — fall through to create
+
+    #     try:
+    #         thread = await channel.create_thread(
+    #             name="📋 Public Verification Logs",
+    #             type=discord.ChannelType.public_thread,
+    #             auto_archive_duration=10080,
+    #         )
+    #         await self._configs.set_field(
+    #             config.guild_id, "public_log_thread_id", str(thread.id)
+    #         )
+    #         log.info("Public log thread created: %s guild=%s", thread.id, guild.id)
+    #         return thread
+    #     except discord.HTTPException as exc:
+    #         log.error("Failed to create public log thread: %s", exc)
+    #         return None
+
+    # async def _post_rejection_notice(
+    #     self,
+    #     guild: discord.Guild,
+    #     member: Optional[discord.Member],
+    #     config: GuildConfig,
+    # ) -> None:
+    #     if member is None or not config.public_log_channel_id:
+    #         return
+
+    #     thread = await self._get_or_create_public_log_thread(guild, config)
+    #     if thread is None:
+    #         return
+
+    #     embed = discord.Embed(
+    #         title="Verification Not Approved",
+    #         description=(
+    #             "Your verification was reviewed and was not approved. "
+    #             "You still have access to the visitor section."
+    #         ),
+    #         colour=discord.Colour.red(),
+    #     )
+    #     await thread.send(content=member.mention, embed=embed)
+    #     log.info("Rejection notice sent: user=%s guild=%s", member.id, guild.id)

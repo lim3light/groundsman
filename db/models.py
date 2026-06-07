@@ -95,6 +95,7 @@ class GuildConfig(BaseModel):
     auto_confidence_threshold: float = 0.75
     verification_channel_id: Optional[str] = None
     mod_review_channel_id: Optional[str] = None
+    public_log_channel_id: Optional[str] = None
     log_channel_id: Optional[str] = None
     welcome_channel_id: Optional[str] = None
     verification_message_id: Optional[str] = None
