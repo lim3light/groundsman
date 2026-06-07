@@ -100,6 +100,15 @@ def _build_config_pages(
         value=f"Min: **{config.word_min}** — Max: **{config.word_max}**",
         inline=False,
     )
+    p1.add_field(
+        name="Account Eligibility",
+        value=(
+            f"Minimum Account Age: **{config.min_account_age_days} days**"
+            if config.min_account_age_days > 0
+            else "Minimum Account Age: **Disabled**"
+        ),
+        inline=False,
+    )
     p1.set_footer(text=f"Page 1/2 · Guild ID: {config.guild_id} · Last updated")
 
     #  Page 2: Questions 
@@ -459,6 +468,43 @@ class SetupCog(commands.Cog, name="Setup"):
             "Fast-track updated: guild=%s enabled=%s",
             interaction.guild.id,
             enabled,
+        )
+
+    @configure_group.command(
+        name="min-account-age",
+        description="Set the minimum Discord account age required for verification",
+    )
+    @is_owner_or_admin()
+    @app_commands.describe(
+        days="Minimum account age in days; use 0 to disable the check",
+    )
+    async def configure_min_account_age(
+        self,
+        interaction: discord.Interaction,
+        days: int,
+    ) -> None:
+        await interaction.response.defer()
+
+        if not 0 <= days <= 3650:
+            await interaction.followup.send(
+                "Minimum account age must be between 0 and 3650 days.",
+            )
+            return
+
+        config = await self.bot.guild_config_repo.get(str(interaction.guild.id))
+        config.min_account_age_days = days
+        await self.bot.guild_config_repo.upsert(config)
+
+        message = (
+            "Minimum account age check is now disabled."
+            if days == 0
+            else f"Users must now have a Discord account at least **{days} days** old."
+        )
+        await interaction.followup.send(message)
+        log.info(
+            "Minimum account age updated: guild=%s days=%s",
+            interaction.guild.id,
+            days,
         )
 
 

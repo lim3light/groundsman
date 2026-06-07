@@ -10,6 +10,11 @@ All notable changes to the Verification Bot will be documented here.
 
 Use this section for every merge or local change worth remembering; roll entries into a versioned block when you tag a release.
 
+### 2026-06-06
+- Added `/configure min-account-age days:<number>` for per-guild Discord account age requirements.
+- Verification buttons now block accounts below the configured age before opening a modal or fan pre-check.
+- Ineligible users receive an ephemeral message showing how many days remain; `0` disables the check.
+
 ### 2026-06-01
 - Added per-guild `fast_track_enabled` config, defaulting to enabled to preserve existing behavior.
 - Added `/configure fast_track enabled:<bool>` to toggle returning-user fast-track without deleting old verification data.

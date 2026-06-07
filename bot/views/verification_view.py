@@ -5,12 +5,14 @@ Registered once in setup_hook() so button interactions survive restarts.
 custom_ids must remain stable strings.
 """
 from __future__ import annotations
+from datetime import timedelta
+import math
 from typing import Optional
 
 import discord
 
 from db.guild_config_repo import GuildConfigRepository
-from db.models import VerificationType
+from db.models import GuildConfig, VerificationType
 from db.verification_repo import VerificationRepository
 from services.review_service import ReviewService
 from services.verification_service import VerificationService
@@ -86,6 +88,10 @@ class VerificationView(discord.ui.View):
         guild_id = str(guild.id)
         user_id = str(user.id)
 
+        config = await self._guild_config_repo.get(guild_id)
+        if not await self._check_account_age(interaction, user, config):
+            return
+
         # Pending check before opening modal — saves a wasted interaction
         existing = await self._verification_repo.get_pending(user_id, guild_id)
         if existing:
@@ -95,8 +101,6 @@ class VerificationView(discord.ui.View):
                 ephemeral=True,
             )
             return
-
-        config = await self._guild_config_repo.get(guild_id)
 
         questions = (
             config.visitor_questions
@@ -141,6 +145,10 @@ class VerificationView(discord.ui.View):
         guild_id = str(guild.id)
         user_id = str(user.id)
 
+        config = await self._guild_config_repo.get(guild_id)
+        if not await self._check_account_age(interaction, user, config):
+            return
+
         existing = await self._verification_repo.get_pending(user_id, guild_id)
         if existing:
             await interaction.response.send_message(
@@ -149,8 +157,6 @@ class VerificationView(discord.ui.View):
                 ephemeral=True,
             )
             return
-
-        config = await self._guild_config_repo.get(guild_id)
 
         if not config.fan_questions:
             await interaction.response.send_message(
@@ -175,6 +181,37 @@ class VerificationView(discord.ui.View):
             ephemeral=True,
         )
         log.info("FanPreCheck sent: user=%s guild=%s", user_id, guild_id)
+
+    async def _check_account_age(
+        self,
+        interaction: discord.Interaction,
+        user: discord.Member,
+        config: GuildConfig,
+    ) -> bool:
+        minimum_days = config.min_account_age_days
+        if minimum_days <= 0:
+            return True
+
+        eligible_at = user.created_at + timedelta(days=minimum_days)
+        remaining_seconds = (eligible_at - discord.utils.utcnow()).total_seconds()
+        if remaining_seconds <= 0:
+            return True
+
+        remaining_days = max(1, math.ceil(remaining_seconds / 86400))
+        day_label = "day" if remaining_days == 1 else "days"
+        await interaction.response.send_message(
+            "Your Discord account is too new to apply for verification. "
+            f"Please wait **{remaining_days} more {day_label}** and try again.",
+            ephemeral=True,
+        )
+        log.info(
+            "Verification blocked by account age: user=%s guild=%s minimum_days=%s remaining_days=%s",
+            user.id,
+            interaction.guild_id,
+            minimum_days,
+            remaining_days,
+        )
+        return False
 
 
     #### adding older option as well
