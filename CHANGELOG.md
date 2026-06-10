@@ -10,6 +10,9 @@ All notable changes to the Verification Bot will be documented here.
 
 Use this section for every merge or local change worth remembering; roll entries into a versioned block when you tag a release.
 
+### 2026 - 06 - 09
+- Now roles are stripped first and then assigned. So manually overriding the AIs commands works. 
+
 ### 2026-06-07
 - Now users are mentioned in welcome message
 - Added separate public logs channel, which can be set up using `/configure channels`

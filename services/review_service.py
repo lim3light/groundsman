@@ -773,24 +773,7 @@ class ReviewService:
             else config.rejected_role_id
         )
 
-        if not role_id:
-            log.warning(
-                "No role configured for status=%s type=%s",
-                status.value,
-                verification_type.value if verification_type else "none",  # fix: was crashing on reject
-            )
-
-            
-        #### strip roles
-        else:
-            role = guild.get_role(int(role_id))
-            if role is None:
-                log.error("Role %s not found in guild %s", role_id, guild.id)
-            else:
-                await member.add_roles(role, reason=f"Verification {status.value}")
-                log.info("Role '%s' assigned to member %s", role.name, member.id)
-    
-        #  Strip holding roles 
+        # Strip holding roles before assigning the outcome role
         if config.roles_to_remove:
             roles_to_strip = [
                 r for rid in config.roles_to_remove
@@ -808,9 +791,20 @@ class ReviewService:
                     member.id,
                     [r.name for r in roles_to_strip],
                 )
-    
-    
-            ########## configuring STRIP ROLES
+
+        if not role_id:
+            log.warning(
+                "No role configured for status=%s type=%s",
+                status.value,
+                verification_type.value if verification_type else "none",  # fix: was crashing on reject
+            )
+        else:
+            role = guild.get_role(int(role_id))
+            if role is None:
+                log.error("Role %s not found in guild %s", role_id, guild.id)
+            else:
+                await member.add_roles(role, reason=f"Verification {status.value}")
+                log.info("Role '%s' assigned to member %s", role.name, member.id)
 
 
     async def _post_log(
