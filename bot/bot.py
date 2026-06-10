@@ -23,6 +23,7 @@ log = get_logger(__name__)
 COGS = [
     "bot.cogs.setup_cog",
     "bot.cogs.review_cog",
+    "bot.cogs.debug_cog",
 ]
 
 INTENTS = discord.Intents.default()

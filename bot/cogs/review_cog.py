@@ -20,6 +20,10 @@ from db.models import (
     VerificationType,
 )
  
+from datetime import datetime
+from bot.cogs.setup_cog import ConfigPagesView  # pagination from setup
+
+
 if TYPE_CHECKING:
     from bot.bot import VerificationBot
 
@@ -35,6 +39,67 @@ if TYPE_CHECKING:
 
 log = get_logger(__name__)
 
+
+
+###################### fetch record verification view 
+def _verification_embed(v: Verification, idx: int, total: int) -> discord.Embed:
+    status_colour = {
+        VerificationStatus.ACCEPTED: discord.Colour.green(),
+        VerificationStatus.REJECTED: discord.Colour.red(),
+        VerificationStatus.PENDING:  discord.Colour.gold(),
+        VerificationStatus.EXPIRED:  discord.Colour.dark_grey(),
+    }.get(v.status, discord.Colour.blurple())
+
+    embed = discord.Embed(
+        title=f"Verification Record {idx}/{total}",
+        colour=status_colour,
+        timestamp=v.created_at,
+    )
+    embed.add_field(name="User", value=f"<@{v.user_id}> (`{v.username}`)", inline=False)
+    embed.add_field(name="Applied As", value=v.verification_type.value.capitalize(), inline=True)
+    embed.add_field(name="Status", value=v.status.value.upper(), inline=True)
+    embed.add_field(
+        name="Final Role",
+        value=v.final_role_type.value.capitalize() if v.final_role_type else "—",
+        inline=True,
+    )
+    embed.add_field(
+        name="Reviewed By",
+        value=(f"{v.reviewed_by_username} (`{v.reviewed_by}`)" if v.reviewed_by else "—"),
+        inline=True,
+    )
+    embed.add_field(
+        name="Method",
+        value=v.review_method.value.upper() if v.review_method else "—",
+        inline=True,
+    )
+    embed.add_field(
+        name="Thread",
+        value=f"<#{v.thread_id}>" if v.thread_id else "—",
+        inline=True,
+    )
+
+    if v.llm_analysis:
+        ai = v.llm_analysis
+        embed.add_field(
+            name="AI Analysis",
+            value=(
+                f"**{ai.recommendation}** ({ai.confidence * 100:.0f}%)\n"
+                f"{ai.reasoning[:300]}"
+            ),
+            inline=False,
+        )
+
+    # Answers — truncate to respect the 1024-char field cap
+    for i, qa in enumerate(v.answers, start=1):
+        val = f"{qa.answer}\n*({qa.word_count} words)*"
+        embed.add_field(name=f"Q{i}: {qa.question[:240]}", value=val[:1024], inline=False)
+
+    embed.set_footer(text=f"Record {idx}/{total} · Created")
+    return embed
+
+
+####################################################################################################3
 
 
 class ReviewCog(commands.Cog, name="Review"):
@@ -71,11 +136,16 @@ class ReviewCog(commands.Cog, name="Review"):
             await interaction.followup.send("No verification record found for this thread.")
             return None
 
-        if verification.status != VerificationStatus.PENDING:
-            # print("INSIDE NOT PENDINg")
-            await interaction.followup.send(
-                f"Already **{verification.status.value.upper()}** — no action needed.")
-            return None
+
+        # ####### PENDING BLOCKK -- preventing rewrite
+
+        # if verification.status != VerificationStatus.PENDING:
+        #     # print("INSIDE NOT PENDINg")
+        #     await interaction.followup.send(
+        #         f"Already **{verification.status.value.upper()}** — no action needed.")
+        #     return None
+
+
         # print("VEVRIFICATION", verification)
         config = await self.bot.guild_config_repo.get(verification.guild_id)
         return verification, config
@@ -86,7 +156,7 @@ class ReviewCog(commands.Cog, name="Review"):
 
     review_group = app_commands.Group(
         name = "review",
-        description = "Review commands for verificatoin",
+        description = "Review commands for verification",
         default_permissions=discord.Permissions(ban_members=True),
     )
 
@@ -198,6 +268,44 @@ class ReviewCog(commands.Cog, name="Review"):
             interaction.channel.id,
             verification.user_id,
             mod,
+        )
+
+
+    @review_group.command(
+    name="lookup",
+    description="Fetch all verification records for a user from the database",
+    )
+    @app_commands.describe(
+        user_id="Discord user ID to look up",
+        guild_id="Guild ID (optional — defaults to this server)",
+    )
+    async def lookup(
+        self,
+        interaction: discord.Interaction,
+        user_id: str,
+        guild_id: Optional[str] = None,
+    ) -> None:
+        await interaction.response.defer(thinking=True)
+
+        target_guild = guild_id or str(interaction.guild_id)
+
+        records = await self.bot.verification_repo.get_all_for_user(user_id, target_guild)
+        if not records:
+            await interaction.followup.send(
+                f"No verification records found for user `{user_id}` in guild `{target_guild}`.",
+            )
+            return
+
+        pages = [
+            _verification_embed(v, idx, len(records))
+            for idx, v in enumerate(records, start=1)
+        ]
+
+        view = ConfigPagesView(pages=pages, author_id=interaction.user.id)
+        await interaction.followup.send(embed=pages[0], view=view)
+        log.info(
+            "review lookup: user=%s guild=%s records=%d by=%s",
+            user_id, target_guild, len(records), interaction.user,
         )
 
 

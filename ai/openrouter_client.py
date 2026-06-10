@@ -3,7 +3,6 @@ import json
 from typing import List, Optional, Tuple
 
 import httpx
-
 from config import settings
 from db.models import LLMAnalysis, QuestionAnswer, VerificationType
 from utils.logger import get_logger
@@ -22,6 +21,8 @@ ANALYSIS_SCHEMA = {
 }
 
 
+
+
 SYSTEM_PROMPT_VISITOR = """You are a Discord server moderation assistant.
 Your task is to analyze a user's verification answers and decide whether they should be accepted or rejected.
 
@@ -36,12 +37,21 @@ Required JSON structure:
   "red_flags": ["<flag>", ...]
 }
 
+Hard Rules: 
+GIBBERISH WORDS: 
+- Always reject in case there is even one Gibberish filler word(s) in any of the answers.
+- Confidence: 1.0. red_flags: ["gibberish in answers to bypass word limit"]
+
+
 Guidelines:
 - Reject if answers are gibberish, evasive, or show intent to spam/troll
 - Accept if answers are genuine, coherent, and meet community expectations
 - Visitors may support any football club — this is not a rejection criterion
 - red_flags should list specific concerns if rejecting, or be empty [] if accepting
 - Be concise — mods will read your reasoning
+
+CONFIDENCE:
+- Reflect actual certainty. Ambiguous or mixed answers should score below 0.75. 
 """
 
 
@@ -107,6 +117,10 @@ DUAL-CLUB LOYALTY:
 - Confidence: 1.0. red_flags: ["Stated preference for a rival European club over Real Madrid"]
 - Non-European clubs (MLS, Liga MX, J-League, Saudi Pro League, etc.) are exempt from this rule.
 
+GIBBERISH WORDS: 
+- Always reject in case there is even one Gibberish filler word(s) in any of the answers.
+- Confidence: 1.0. red_flags: ["gibberish in answers to bypass word limit"]
+
 --- SOFT RULES (use judgment) ---
 
 ACCEPT if:
@@ -130,7 +144,7 @@ are NOT evidence of Barcelona support and should not trigger rejection.
 
 
 CONFIDENCE:
-- Reflect actual certainty. Ambiguous or mixed answers should score below 0.75.
+- Reflect actual certainty. Ambiguous or mixed answers should score below 0.75. 
 - Do not confidently reject without clear evidence.
 """
 
@@ -249,6 +263,55 @@ class OpenRouterClient:
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
             ],
+            "max_tokens": 1500,
+            "response_format": {
+                  "type": "json_schema",
+                  "json_schema": {
+                    "name": "analysis",
+                    "strict": True,
+                    "schema": {
+                      "type": "object",
+                      "properties": {
+                        "recommendation": {
+                          "type": "string",
+                          "enum": ["accept", "reject"],
+                          "description": "Recommendation decision"
+                        },
+                        "confidence": {
+                          "type": "number",
+                          "minimum": 0.0,
+                          "maximum": 1.0,
+                          "description": "Confidence score between 0.0 and 1.0"
+                        },
+                        "reasoning": {
+                          "type": "string",
+                          "description": "2-4 sentence explanation"
+                        },
+                        "suggested_role": {
+                          "type": ["string", "null"],
+                          "enum": ["visitor", "fan", None],
+                          "description": "Suggested role, if applicable"
+                        },
+                        "red_flags": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "List of red flags; may be empty"
+                        }
+                      },
+                      "required": [
+                        "recommendation",
+                        "confidence",
+                        "reasoning",
+                        "suggested_role",
+                        "red_flags"
+                      ],
+                      "additionalProperties": False
+                    }
+                  }
+                },
+                "structured_outputs": True,
                 }
 
 

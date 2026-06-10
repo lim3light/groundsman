@@ -10,6 +10,14 @@ All notable changes to the Verification Bot will be documented here.
 
 Use this section for every merge or local change worth remembering; roll entries into a versioned block when you tag a release.
 
+### 2026-06-11
+- Now username and display name go through filter as well. Updated check_answers in filter.py and calls in review_service.
+- Enforced json schema with openrouter call, to fix the parsing issue that were leading to "⚠️ Auto-moderation: AI analysis failed — please review manually."
+- Also added condition to instantly reject applications with gibberish.
+- Now `review accept_fan/accept_visitor/reject` can override the latest decisions.
+- Added `/review lookup` that fetches all the records for a user
+- Added `debug_cog.py` to help with debugging
+
 ### 2026 - 06 - 09
 - Now roles are stripped first and then assigned. So manually overriding the AIs commands works. 
 

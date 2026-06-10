@@ -61,7 +61,14 @@ class VerificationService:
                 None, ## last return
             )
         
-        filter_result = check_answers(raw_answers)
+        ### Adding username and display name to filter check as well
+        identity_inputs = [user.name, user.display_name]
+
+
+        # filter_result = check_answers(raw_answers) and id inputs
+        filter_result = check_answers(raw_answers, identity_inputs)
+
+
         if filter_result.flagged:
             log.warning(
                 "Content filter triggered: user=%s guild=%s terms=%s",

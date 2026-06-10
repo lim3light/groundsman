@@ -331,6 +331,16 @@ def _flag_log_embed(user: discord.Member, filter_result: FilterResult) -> discor
         value=", ".join(f"`{t}`" for t in filter_result.matched_terms) or "—",
         inline=False,
     )
+
+####  filtering username and displayinh
+    if filter_result.flagged_id:                                    
+        embed.add_field(                                            
+            name="Flagged Identity (username / nick)",              
+            value=", ".join(f"`{s}`" for s in filter_result.flagged_id), 
+            inline=False,                                           
+        )                                                           
+
+
     if filter_result.has_links:
         embed.add_field(name="Links detected", value="Yes", inline=True)
     for i, answer in enumerate(filter_result.flagged_answers, start=1):
@@ -791,6 +801,31 @@ class ReviewService:
                     member.id,
                     [r.name for r in roles_to_strip],
                 )
+
+            ######### OVERRIDERRRR 
+            outcome_role_ids = {
+                config.visitor_role_id,
+                config.fan_role_id,
+                config.rejected_role_id,
+            }
+            outcome_role_ids.discard(role_id)  # never strip the role we're about to grant
+            stale_roles = [
+                r for rid in outcome_role_ids
+                if rid and (r := guild.get_role(int(rid))) is not None and r in member.roles
+            ]
+            if stale_roles:
+                await member.remove_roles(
+                    *stale_roles,
+                    reason=f"Verification override → {status.value}",
+                )
+                log.info(
+                    "Override: stripped %d stale outcome role(s) from member %s: %s",
+                    len(stale_roles),
+                    member.id,
+                    [r.name for r in stale_roles],
+                )
+    
+######################################################################
 
         if not role_id:
             log.warning(

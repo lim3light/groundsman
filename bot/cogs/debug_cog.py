@@ -1,0 +1,106 @@
+from __future__ import annotations
+
+import io
+import re
+from pathlib import Path
+from typing import TYPE_CHECKING, List
+
+import discord
+from discord import app_commands
+from discord.ext import commands
+
+from owner_control import is_owner
+from utils.logger import get_logger
+
+if TYPE_CHECKING:
+    from bot.bot import VerificationBot
+
+log = get_logger(__name__)
+
+LOG_PATH = Path("logs/bot.log")
+_RECORD_START = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} \| ")
+_MSG_LIMIT = 1900            # under Discord's 2000-char message cap
+_FILE_LIMIT = 9 * 1024 * 1024  # stay under the ~10MB attachment cap
+
+
+def _read_records() -> List[str]:
+    """Split the current log into records, keeping traceback continuation lines."""
+    if not LOG_PATH.exists():
+        return []
+    text = LOG_PATH.read_text(encoding="utf-8", errors="replace")
+    records: List[str] = []
+    current: List[str] = []
+    for line in text.splitlines(keepends=True):
+        if _RECORD_START.match(line):
+            if current:
+                records.append("".join(current))
+            current = [line]
+        else:
+            current.append(line)  # traceback / wrapped line
+    if current:
+        records.append("".join(current))
+    return records
+
+
+def _level_of(record: str) -> str:
+    parts = record.split(" | ", 3)
+    return parts[1].strip() if len(parts) > 1 else ""
+
+
+class DebugCog(commands.Cog, name="Debug"):
+    def __init__(self, bot: VerificationBot) -> None:
+        self.bot = bot
+
+    debug_group = app_commands.Group(
+        name="debug",
+        description="Owner-only diagnostics",
+        guild_only=True,
+    )
+
+    @debug_group.command(name="errors", description="Show the most recent ERROR/CRITICAL log records")
+    @is_owner()
+    @app_commands.describe(count="How many recent errors to show (default 10)")
+    async def errors(self, interaction: discord.Interaction, count: int = 10) -> None:
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        count = max(1, min(count, 200))
+
+        records = [r for r in _read_records() if _level_of(r) in ("ERROR", "CRITICAL")]
+        if not records:
+            await interaction.followup.send("No ERROR/CRITICAL records in the current log.", ephemeral=True)
+            return
+
+        selected = records[-count:]
+        body = "".join(selected).rstrip()
+
+        if len(body) <= _MSG_LIMIT:
+            await interaction.followup.send(f"```\n{body}\n```", ephemeral=True)
+        else:
+            buf = io.BytesIO(body.encode("utf-8"))
+            await interaction.followup.send(
+                f"Last {len(selected)} error record(s):",
+                file=discord.File(buf, filename="recent_errors.log"),
+                ephemeral=True,
+            )
+
+    @debug_group.command(name="download", description="Download the tail of the current log file")
+    @is_owner()
+    @app_commands.describe(lines="How many trailing lines to include (default 500)")
+    async def download(self, interaction: discord.Interaction, lines: int = 500) -> None:
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        if not LOG_PATH.exists():
+            await interaction.followup.send("Log file not found.", ephemeral=True)
+            return
+
+        lines = max(1, min(lines, 20000))
+        tail = LOG_PATH.read_text(encoding="utf-8", errors="replace").splitlines()[-lines:]
+        data = "\n".join(tail).encode("utf-8")[-_FILE_LIMIT:]  # hard cap for attachment limit
+
+        await interaction.followup.send(
+            f"Tail of `{LOG_PATH.name}` (last {lines} lines, capped at ~9MB):",
+            file=discord.File(io.BytesIO(data), filename="bot.log"),
+            ephemeral=True,
+        )
+
+
+async def setup(bot: VerificationBot) -> None:
+    await bot.add_cog(DebugCog(bot))

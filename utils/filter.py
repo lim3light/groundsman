@@ -60,6 +60,8 @@ def _normalize(text: str) -> str:
 
 _BASELINE_TERMS: List[str] = [
     # Racial slurs (stems)
+    "nigga",
+    "nigger",
     "nigg",
     "chink",
     "spick",
@@ -93,32 +95,30 @@ _BASELINE_TERMS: List[str] = [
 ]
 
 
-
 @dataclass
 class FilterResult:
     flagged: bool
-    matched_terms: List[str] = field(default_factory=list)   # what triggered
-    flagged_answers: List[str] = field(default_factory=list) # original answer text
+    matched_terms: List[str] = field(default_factory=list)
+    flagged_answers: List[str] = field(default_factory=list)
+    flagged_id: List[str] = field(default_factory=list)   # ← added for username id
     has_links: bool = False
-
 
 
 def check_answers(
     answers: List[str],
+    id_inputs: List[str],
     extra_terms: List[str] | None = None,
 ) -> FilterResult:
-    """
-      """
+    """checking answers, username and display name through filters"""
     terms = _BASELINE_TERMS + (extra_terms or [])
 
     matched_terms: List[str] = []
     flagged_answers: List[str] = []
+    flagged_id: List[str] = []
     has_links = False
 
-    for answer in answers:  
-
+    for answer in answers:
         normalized_answer = _normalize_unicode(answer)
-
         answer_flagged = False
 
         # Link check on original text
@@ -139,9 +139,22 @@ def check_answers(
         if answer_flagged:
             flagged_answers.append(answer)
 
+    # id fileds (username + server nickname)
+    for id_input in id_inputs:
+        normalized_id = _normalize(_normalize_unicode(id_input))
+        id_flagged = False
+        for term in terms:
+            if term in normalized_id:
+                id_flagged = True
+                if term not in matched_terms:
+                    matched_terms.append(term)
+        if id_flagged:
+            flagged_id.append(id_input)
+
     return FilterResult(
         flagged=bool(matched_terms),
         matched_terms=matched_terms,
         flagged_answers=flagged_answers,
+        flagged_id=flagged_id,
         has_links=has_links,
     )

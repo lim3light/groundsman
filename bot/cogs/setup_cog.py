@@ -225,7 +225,7 @@ class SetupCog(commands.Cog, name="Setup"):
                 "**👤 Visitor** — new here and want to look around\n"
                 "**⭐ Madridista** — you're a fan and want full community access\n\n"
                 "A popup will appear with a few short questions. "
-                "Answer honestly and a mod will review your submission shortly."
+                "Answer honestly and a mod will review your submission shortly. DO NOT use gibberish to bypass word limits."
             ),
             colour=discord.Colour.blurple(),
         )

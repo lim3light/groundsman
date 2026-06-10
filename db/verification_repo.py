@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional, final
+from typing import Optional, final, List
 
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
@@ -69,6 +69,22 @@ class VerificationRepository:
         doc.pop("_id", None)
 
         return Verification(**doc)
+
+
+    async def get_all_for_user(
+        self, user_id: str, guild_id: str
+    ) -> List[Verification]:
+        """All verification records for a user in a guild, newest first."""
+        cursor = self._col.find(
+            {"user_id": user_id, "guild_id": guild_id}
+        ).sort("created_at", -1)
+    
+        out: List[Verification] = []
+        async for doc in cursor:
+            doc.pop("_id", None)
+            out.append(Verification(**doc))
+        return out
+    
 
 
 
