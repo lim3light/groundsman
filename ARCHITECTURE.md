@@ -1,336 +1,453 @@
-# Architecture — Discord Verification Bot
+# Groundsman — Architecture
 
 ## Overview
 
-A production Discord bot for community verification with two review paths: **manual** (mod dropdown / slash commands) and **AI-assisted** (OpenRouter LLM) with optional **fully-automatic** finalization. All state lives in MongoDB; Discord interactions are fully async.
+Groundsman is a Discord verification bot for a Real Madrid fan server. It provides tiered verification paths (Visitor and Fan), AI-assisted decision making via an LLM, and a full human moderator review system. The bot is designed for production use: async-first, fault-tolerant side effects, and structured AI output validation.
+
+**Stack:** Python 3.11 · discord.py · Motor (async MongoDB) · OpenRouter (LLM) · httpx · Docker · MongoDB Atlas
 
 ---
 
-## Component Map
+## High-Level Component Map
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                        Discord Gateway                          │
-└──────────────────────────┬──────────────────────────────────────┘
-                           │ interactions (buttons, modals, slash)
-          ┌────────────────▼────────────────┐
-          │         Discord Layer            │
-          │                                  │
-          │  VerificationView (persistent)   │  ← Visitor / Fan buttons
-          │  FanPreCheckView  (ephemeral)    │  ← "Other club?" gate
-          │  DualTeamModal                  │  ← 5-field fan modal
-          │  VerificationModal              │  ← Standard modal
-          │  ReviewView       (per-thread)  │  ← Mod dropdown + AI btn
-          │  AIConfirmView    (per-thread)  │  ← Confirm / override
-          │  ReviewCog        (slash cmds)  │  ← /review fallback
-          │  SetupCog         (slash cmds)  │  ← /setup + /configure
-          └─────┬──────────────────┬────────┘
-                │                  │
-   ┌────────────▼──────┐  ┌────────▼──────────────┐
-   │ VerificationService│  │    ReviewService        │
-   │                    │  │                         │
-   │ • Duplicate guard  │  │ • Thread creation       │
-   │ • Word validation  │  │ • LLM result posting    │
-   │ • Doc construction │  │ • Auto-finalization     │
-   │ • History lookup   │  │ • Role assign           │
-   └────────┬───────────┘  │ • Log + welcome post    │
-            │              │ • Thread archive         │
-            │              └──────┬──────────────────┘
-            │                     │
-   ┌────────▼─────────────────────▼────────┐
-   │            Persistence Layer           │
-   │                                        │
-   │  VerificationRepository                │
-   │  GuildConfigRepository                 │
-   │  Motor (async MongoDB driver)          │
-   └────────────────────────────────────────┘
-                           │
-              ┌────────────▼────────────────┐
-              │       OpenRouterClient       │
-              │                              │
-              │ • Round-robin key rotation   │
-              │ • Prompt selection (fan/vis) │
-              │ • JSON schema validation     │
-              │ • RuntimeError on failure    │
-              └──────────────────────────────┘
+Discord Gateway
+      │
+      ▼
+┌─────────────────────────────────────────────────────────┐
+│                     Discord Layer                        │
+│                                                          │
+│  VerificationView (persistent)                           │
+│    ├── visitor_button → VerificationModal                │
+│    └── fan_button    → FanPreCheckView                   │
+│                            ├── no  → VerificationModal   │
+│                            └── yes → DualTeamModal       │
+│                                                          │
+│  ReviewView (per-thread)                                 │
+│    ├── ManualDecisionSelect (dropdown)                   │
+│    └── AI Analyze → AIConfirmView                        │
+│                                                          │
+│  Cogs: SetupCog · ReviewCog · DebugCog                   │
+└──────────────┬──────────────────────────────────────────┘
+               │
+               ▼
+┌─────────────────────────────────────────────────────────┐
+│                    Service Layer                          │
+│                                                          │
+│  VerificationService          ReviewService              │
+│    ├── duplicate check          ├── create_review_thread │
+│    ├── content filter           ├── fast_track logic     │
+│    ├── word-count validation    ├── _try_auto_finalize   │
+│    ├── QuestionAnswer build     ├── finalize()           │
+│    └── Verification.create      └── side effects:       │
+│                                     _assign_role         │
+│                                     _post_log            │
+│                                     _post_welcome        │
+│                                     _post_rejection_notice│
+│                                     _archive_thread      │
+└───────────┬──────────────────────────────┬──────────────┘
+            │                              │
+            ▼                              ▼
+┌─────────────────────┐      ┌────────────────────────────┐
+│   Persistence Layer │      │        AI Layer             │
+│                     │      │                             │
+│  VerificationRepo   │      │  OpenRouterClient           │
+│  GuildConfigRepo    │      │    ├── round-robin keys     │
+│  Motor / Atlas      │      │    ├── structured schema    │
+│  Indexes:           │      │    ├── _parse_and_validate  │
+│   user_guild_status │      │    └── LLMAnalysis model    │
+│   thread_id (sparse)│      │                             │
+│   guild_id (unique) │      │  SYSTEM_PROMPT_FAN          │
+└─────────────────────┘      │  SYSTEM_PROMPT_VISITOR      │
+                             └────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────┐
+│                     Utility Layer                        │
+│  filter.py   — slur detection, link detection,          │
+│                leetspeak normalization, unidecode        │
+│  validators.py — word-count validation                  │
+│  logger.py   — RotatingFileHandler + stdout             │
+└─────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## Data Flow
+## Verification Flows
 
-### Submission — Visitor Path
+### 1. Visitor Flow
 
 ```
 User clicks "Verify as Visitor"
-  → VerificationView._handle()
-      → pending check (DB read)
-      → GuildConfig load
-      → VerificationModal opened (5 questions max)
-          → on_submit → VerificationService.submit()
-              → duplicate guard
-              → word-count validation
-              → Verification document created (status=PENDING)
-              → previous verification fetched
-          → ReviewService.create_review_thread()
-              → mod-review thread created
-              → submission embed posted (with history if any)
-              → ReviewView (dropdown + AI button) attached
-              → thread_id persisted to DB
-              → if auto_mode → _try_auto_finalize() [background task]
+  │
+  ├── Account age check (config.min_account_age_days)
+  │     └── FAIL → ephemeral, blocked
+  │
+  ├── Pending check (verification_repo.get_pending)
+  │     └── EXISTS → ephemeral, blocked
+  │
+  └── VerificationModal (5 questions from config.visitor_questions)
+          │
+          └── on_submit → VerificationService.submit()
+                │
+                ├── Duplicate guard (re-check)
+                ├── Content filter (answers + username + display_name)
+                │     └── FLAGGED → post_flag_log (async task) + block submission
+                ├── Word count validation (word_min / word_max)
+                └── Persist Verification document
+                        │
+                        └── ReviewService.create_review_thread()
+                                │
+                                ├── [fast_track] → fast-track path (see §3)
+                                └── [normal] → thread + embed + @here + mod ping
+                                                  └── [auto_mode] → _try_auto_finalize()
 ```
 
-### Submission — Fan Path
+### 2. Fan Flow
 
 ```
-User clicks "Verify as RM Fan"
-  → VerificationView._handle_fan()
-      → pending check (DB read)
-      → FanPreCheckView sent (ephemeral)
-          → "Yes, I also support another club"
-              → DualTeamModal (5 fields: team + 3 base Qs + loyalty Q)
-                  → on_submit → VerificationService.submit()
-                      [team name stored as pre_answer, bypasses word-count]
-          → "No, Real Madrid only"
-              → standard VerificationModal (all fan questions)
-      [both paths] → ReviewService.create_review_thread()
+User clicks "Verify as Madridista"
+  │
+  ├── Account age check
+  ├── Pending check
+  └── FanPreCheckView (ephemeral, 180s timeout)
+        │
+        ├── "No, Real Madrid only"
+        │     └── VerificationModal (all fan_questions)
+        │
+        └── "Yes, I also support another club"
+              └── DualTeamModal (single 5-field modal)
+                    Layout:
+                      [0] Other club name (short, no word validation)
+                      [1] fan_questions[0]
+                      [2] fan_questions[1]
+                      [3] fan_questions[2]
+                      [4] Fixed loyalty question
+                    │
+                    └── on_submit → VerificationService.submit()
+                          └── team name stored as pre_answer (QuestionAnswer,
+                                bypasses word count — proper noun)
 ```
 
-### Manual Review
+**Discord constraint:** Modal → Modal chaining is not allowed by Discord's API.
+`DualTeamModal` was introduced to avoid this: all 5 fields are captured in one
+modal rather than chaining `TeamInputModal → VerificationModal`.
+
+### 3. Fast-Track Flow (Returning Users)
+
+Triggered when: `config.fast_track_enabled` is `True` AND a previous resolved
+verification exists with `final_role_type` set.
 
 ```
-Mod selects from dropdown (ReviewView) or runs /review <action>
-  → ReviewService.finalize()
-      ├── VerificationRepository.resolve()   [DB update, status+final_role_type]
-      ├── _assign_role()                     [grant result role + strip holding roles]
-      ├── _post_log()                        [log channel embed]
-      ├── _post_welcome()                    [welcome channel embed on ACCEPTED]
-      └── _archive_thread()                  [thread locked + archived]
-      [all four run concurrently via asyncio.gather — one failure doesn't block others]
+create_review_thread() detects previous_verification.final_role_type is set
+  │
+  ├── Determine fast_status:
+  │     FAN | VISITOR → ACCEPTED
+  │     REJECTED      → REJECTED
+  │
+  ├── Create thread named "[FAST] username-xxxx"
+  ├── DB resolve immediately (ReviewMethod.FAST_TRACK, bot as reviewer)
+  ├── Post _fast_track_embed + @here + mod ping
+  │
+  └── asyncio.gather():
+        _assign_role()
+        _post_log()
+        _post_welcome()
+        _archive_thread()
+        [if REJECTED] _post_rejection_notice()
 ```
 
-### AI Review
+**Fallback:** If the role configured for the previous `final_role_type` has been
+deleted from guild config, fast-track is skipped and normal review proceeds.
+
+### 4. Auto-Moderation Flow
 
 ```
-Mod clicks "AI Analyze" (ReviewView)
-  → OpenRouterClient.analyze_verification()
-      → _pick_key() [round-robin guild keys or env fallback]
-      → POST /chat/completions (fan or visitor system prompt)
-      → _parse_and_validate() [strict JSON schema check]
-      → LLMAnalysis stored to DB
-  → AIConfirmView posted in thread
-      → "Confirm AI Decision" → finalize() with method=LLM
-      → "Override — Accept/Reject" → finalize() with method=MANUAL
+create_review_thread() → normal thread created
+  │
+  └── [config.auto_mode = True]
+        asyncio.create_task(_try_auto_finalize())  ← fire-and-forget
+
+_try_auto_finalize():
+  │
+  ├── OpenRouterClient.analyze_verification()
+  │     └── FAIL → post warning in thread, mods retain control
+  │
+  ├── set_llm_analysis() → persist to DB
+  │
+  ├── confidence < auto_confidence_threshold
+  │     └── post low-confidence embed, mods decide manually
+  │
+  └── confidence ≥ threshold
+        ├── determine status (accept/reject)
+        ├── determine assigned_role_type from suggested_role
+        └── ReviewService.finalize() → full side-effect pipeline
 ```
 
-### Auto-Moderation
+### 5. Manual Review Flow
 
 ```
-[Background asyncio.Task spawned after thread creation when auto_mode=True]
-  → OpenRouterClient.analyze_verification()
-      → on failure: warning posted, mods retain control
-  → LLMAnalysis stored to DB
-  → if confidence < threshold:
-      → analysis embed posted, manual review required
-  → if confidence >= threshold:
-      → finalize() called with reviewed_by=bot_member, method=LLM
-      → label posted in thread (ACCEPTED / REJECTED + reasoning snippet)
+ReviewView (posted in mod thread on submission):
+  │
+  ├── ManualDecisionSelect dropdown
+  │     accept_visitor → finalize(VISITOR)
+  │     accept_fan     → finalize(FAN)
+  │     reject         → finalize(REJECTED)
+  │
+  └── AI Analyze button
+        ├── OpenRouterClient.analyze_verification()
+        ├── set_llm_analysis() → persist
+        └── Post AIConfirmView:
+              Confirm AI Decision  → finalize(LLM method)
+              Override — Accept    → finalize(MANUAL method)
+              Override — Reject    → finalize(MANUAL method)
+
+/review slash commands (ReviewCog):
+  accept_visitor / accept_fan / reject
+  └── _get_thread_context() → fetches verification by thread_id
+        └── ReviewService.finalize()
+
+Note: /review commands do NOT block on already-resolved verifications —
+      they can be used to override the latest decision.
 ```
+
+### 6. Finalization Pipeline
+
+`ReviewService.finalize()` is the single path for all decision types.
+
+```
+finalize(guild, thread, verification, status, reviewed_by, method, config, assigned_role_type):
+  │
+  ├── effective_role_type:
+  │     ACCEPTED → assigned_role_type or verification_type
+  │     REJECTED → VerificationType.REJECTED (always explicit, never None)
+  │
+  ├── verification_repo.resolve()  ← DB write first
+  │
+  ├── guild.get_member() / fetch_member()
+  │
+  └── asyncio.gather(return_exceptions=True):
+        _assign_role()        ← strip holding + stale outcome roles, then add
+        _post_log()           ← private log channel embed
+        _post_welcome()       ← welcome channel (accepted only)
+        _archive_thread()     ← lock + archive mod thread
+        [if REJECTED]
+        _post_rejection_notice() ← mention in public_log_channel
+```
+
+Side effects are independent and concurrent. A failure in `_post_welcome` does
+not block role assignment. All exceptions are logged per-label.
 
 ---
 
-## Persistence
+## Content Filter
 
-### Collections
+`utils/filter.py` runs synchronously inside `VerificationService.submit()` before
+any DB write.
 
-#### `verifications`
+**Pipeline:**
+1. `unidecode()` for Unicode normalization (transliteration)
+2. NFKC normalization
+3. Lowercase
+4. Leetspeak substitution via `str.maketrans` (`0→o`, `1→i`, `3→e`, etc.)
+5. Repeated character collapse (`aaaa → a`)
+6. Strip all non-alphanumeric characters
+7. Substring match against `_BASELINE_TERMS`
+8. Link detection via TLD-aware regex on the pre-transliteration text
 
-| Field | Type | Notes |
-|---|---|---|
-| `user_id` | str | Discord snowflake |
-| `guild_id` | str | Discord snowflake |
-| `username` | str | At time of submission |
-| `verification_type` | enum | `visitor` / `fan` |
-| `final_role_type` | enum? | What was actually granted (may differ from applied type) |
-| `answers` | `[{question, answer, word_count}]` | All Q&A pairs |
-| `status` | enum | `pending` / `accepted` / `rejected` / `expired` |
-| `thread_id` | str? | Discord thread snowflake |
-| `reviewed_by` | str? | Mod user ID or bot ID |
-| `reviewed_by_username` | str? | Human-readable for logs |
-| `review_method` | enum? | `manual` / `llm` |
-| `llm_analysis` | object? | Full LLMAnalysis if AI was run |
-| `reviewed_at` | datetime? | |
-| `created_at` | datetime | |
-| `updated_at` | datetime | |
+**Scope:** Applied to all answer text + `user.name` + `user.display_name`.
 
-**Indexes:**
-- `(user_id, guild_id, status)` — duplicate pending check
-- `(thread_id)` sparse — review interaction lookups
+**On flag:**
+- Submission is blocked immediately (user sees generic rejection)
+- `post_flag_log()` is fired as an `asyncio.create_task` — async, does not
+  hold up the interaction response
 
-#### `guild_config`
-
-| Field | Type | Notes |
-|---|---|---|
-| `guild_id` | str | Unique |
-| `visitor_questions` | `[str]` | 3–5 questions |
-| `fan_questions` | `[str]` | 3–5 questions |
-| `openrouter_keys` | `[str]` | Guild-specific API keys (round-robin) |
-| `roles_to_remove` | `[str]` | Holding role IDs stripped on any finalization |
-| `visitor_role_id` | str? | |
-| `fan_role_id` | str? | |
-| `rejected_role_id` | str? | |
-| `auto_mode` | bool | Default: `false` |
-| `auto_confidence_threshold` | float | Default: `0.75` |
-| `verification_channel_id` | str? | |
-| `mod_review_channel_id` | str? | |
-| `log_channel_id` | str? | |
-| `welcome_channel_id` | str? | |
-| `verification_message_id` | str? | |
-| `word_min` | int | Default: 5 |
-| `word_max` | int | Default: 60 |
-
-**Index:** `(guild_id)` unique
+**⚠ Known risk:** `asyncio.create_task` without task retention is a GC
+cancellation risk. The flag log task should be moved into a retained task set
+(centralized `_spawn()` helper) to guarantee delivery under load.
 
 ---
 
 ## AI Layer
 
-### Prompt Design
+**Client:** `ai/openrouter_client.py` → `OpenRouterClient`
 
-Two distinct system prompts:
+**Key design decisions:**
 
-- **SYSTEM_PROMPT_VISITOR** — evaluates coherence, genuine intent, spam signals
-- **SYSTEM_PROMPT_FAN** — same as visitor plus **LOYALTY RULE**: if user declares support for a rival European club over Real Madrid → hard reject (confidence=1.0)
+| Decision | Implementation |
+|---|---|
+| Structured output | `response_format.json_schema` enforced at API level |
+| Output validation | `_parse_and_validate()` validates recommendation, confidence range, schema |
+| Key rotation | Per-guild round-robin via `_counters: dict[str, int]` |
+| Fallback | `RuntimeError` on any failure → mods retain full manual control |
+| Prompt split | `SYSTEM_PROMPT_FAN` vs `SYSTEM_PROMPT_VISITOR` — different loyalty rules |
 
-### Output Schema
+**Fan prompt hard rules (in priority order):**
+1. Barcelona / Atletico Madrid supporter → always reject (confidence 1.0)
+2. Dual-club loyalty to European club → always reject (confidence 1.0)
+3. Gibberish filler words → always reject (confidence 1.0)
 
-```json
-{
-  "recommendation": "accept | reject",
-  "confidence": 0.0–1.0,
-  "reasoning": "2-4 sentences",
-  "suggested_role": "visitor | fan | null",
-  "red_flags": ["..."]
-}
+**Visitor prompt:** No loyalty rule. Visitors may support any club.
+
+**`LLMAnalysis` schema:**
+```python
+recommendation: str    # "accept" | "reject"
+confidence: float      # 0.0 – 1.0
+reasoning: str         # 2-4 sentences
+suggested_role: Optional[str]  # "visitor" | "fan" | None
+red_flags: List[str]
+raw_response: str      # stored for audit
 ```
 
-All fields validated before any action. Unknown or out-of-range values are coerced or raise `RuntimeError`, which falls back to manual review.
+---
 
-### Key Rotation
+## Database Schema
 
-`OpenRouterClient._pick_key(guild_id, guild_keys)` — round-robin counter per guild, falls back to env `OPENROUTER_API_KEY` if no guild keys configured.
+### Collection: `verifications`
+
+```
+user_id: str
+guild_id: str
+username: str
+verification_type: "visitor" | "fan"
+final_role_type: "visitor" | "fan" | "rejected" | null
+answers: [{ question, answer, word_count }]
+status: "pending" | "accepted" | "rejected" | "expired"
+thread_id: str | null
+reviewed_by: str | null          # Discord user ID
+reviewed_by_username: str | null
+reviewed_at: datetime | null
+review_method: "manual" | "llm" | "fast_track" | null
+llm_analysis: { recommendation, confidence, reasoning,
+                suggested_role, red_flags, raw_response } | null
+created_at: datetime
+updated_at: datetime
+```
+
+**Indexes:**
+- `(user_id, guild_id, status)` → `user_guild_status` — pending check
+- `thread_id` sparse → `thread_id` — review interaction lookup
+- No partial unique index yet; duplicate guard is read-then-write (TOCTOU risk
+  under high concurrency — see Known Issues)
+
+### Collection: `guild_config`
+
+```
+guild_id: str                      (unique index)
+mod_role_ids: [str]
+visitor_questions: [str]
+fan_questions: [str]
+openrouter_keys: [str]
+roles_to_remove: [str]
+visitor_role_id: str | null
+fan_role_id: str | null
+rejected_role_id: str | null
+fast_track_enabled: bool           default: true
+min_account_age_days: int          default: 0
+auto_mode: bool                    default: false
+auto_confidence_threshold: float   default: 0.75
+verification_channel_id: str | null
+mod_review_channel_id: str | null
+public_log_channel_id: str | null
+log_channel_id: str | null
+welcome_channel_id: str | null
+verification_message_id: str | null
+word_min: int                      default: 5
+word_max: int                      default: 60
+created_at: datetime
+updated_at: datetime
+```
+
+`GuildConfigRepository.set_field()` uses `$setOnInsert` so partial patches are
+safe even before the guild document exists.
 
 ---
 
-## View Lifecycle
+## Bot Initialization (`bot/bot.py`)
 
-| View | Persistence | Timeout | Notes |
-|---|---|---|---|
-| `VerificationView` | Persistent (`timeout=None`) | Never | Registered in `setup_hook`, survives restarts |
-| `FanPreCheckView` | Ephemeral | 180s | Per-interaction, not registered |
-| `DualTeamModal` | N/A (modal) | 300s | Submitted or timed out |
-| `VerificationModal` | N/A (modal) | 300s | Submitted or timed out |
-| `ReviewView` | In-memory per thread | Never | Created on submission; **not persistent** — lost on restart |
-| `AIConfirmView` | In-memory per thread | 3600s | Created after AI analyze |
+```
+VerificationBot.setup_hook():
+  1. init_db()               → Motor client + ensure indexes
+  2. Instantiate repos       → GuildConfigRepository, VerificationRepository
+  3. Instantiate OpenRouterClient
+  4. Instantiate services    → VerificationService, ReviewService
+  5. add_view(VerificationView)   ← persistent view registration (survives restarts)
+  6. load_extension() × 3   → SetupCog, ReviewCog, DebugCog
+  7. tree.sync()             → guild sync (if GUILD_ID set) or global
+```
 
-> **Known limitation:** `ReviewView` is not a registered persistent view. If the bot restarts, the mod-thread buttons become non-functional. The `/review` slash commands (`ReviewCog`) exist as a fallback for this case.
-
----
-
-## Concurrency Model
-
-- All DB and Discord operations are `async` via Motor + discord.py
-- `asyncio.gather(..., return_exceptions=True)` used in `finalize()` — side effects run concurrently; individual failures are logged without blocking others
-- Auto-moderation runs as `asyncio.create_task()` — fire-and-forget background task after thread creation, so it doesn't block the user's interaction response
-- Bot startup uses sequential `await` for DB init → service wiring → cog loading → command sync
+**Persistent view:** `VerificationView` is registered with dummy deps at startup
+so its `custom_id`s (`verify_visitor_btn`, `verify_fan_btn`) are recognised
+after a restart. Real deps (repos, services) are injected via the bot's
+attributes when an interaction fires.
 
 ---
 
-## Failure Handling
+## Slash Command Surface
 
-| Failure | Behaviour |
+### `/configure` (SetupCog, admin-gated)
+
+| Command | Purpose |
 |---|---|
-| LLM timeout / HTTP error | `RuntimeError` raised → `ReviewView` shows ephemeral error, manual review remains available |
-| LLM invalid JSON | Same — caught in `_parse_and_validate()` |
-| Auto-mode LLM failure | Warning posted in thread, mods retain full control |
-| Auto-mode below threshold | Analysis embed posted, flagged as requiring manual review |
-| Member left server | `guild.fetch_member()` attempted; on failure, role assignment skipped, log still posted |
-| Missing role config | Logged as warning, role step skipped; other side effects continue |
-| Thread creation failure | Logged as error; user instructed to contact mods directly |
-| Role/channel not found | Logged as error, step skipped silently |
-
----
-
-## Slash Commands
-
-### `/setup_verification`
-Posts the persistent verification embed + buttons in the current channel. Persists `verification_channel_id` and `verification_message_id` to guild config.
-
-### `/configure` group
-| Subcommand | Purpose |
-|---|---|
-| `roles` | visitor / fan / rejected role IDs |
-| `remove_roles` | up to 5 holding roles stripped on any finalization |
-| `channels` | mod-review / log / welcome channels |
-| `openrouter_keys` | 1–5 guild API keys for round-robin rotation |
-| `auto_mode` | enable/disable LLM auto-finalization + confidence threshold |
+| `roles` | Set visitor / fan / rejected role IDs |
+| `remove_roles` | Roles stripped from user on any finalization |
+| `mod_roles` | Roles pinged on new review threads and filter flags |
+| `channels` | Set mod-review, log, welcome, public-log channels |
+| `openrouter_keys` | 1–5 API keys, round-robin rotation |
+| `auto_mode` | Enable LLM auto-finalization + confidence threshold |
+| `fast_track` | Toggle returning-user fast-track |
+| `min-account-age` | Minimum Discord account age in days |
 | `questions_fans` | 3–5 fan verification questions |
 | `visitor_questions` | 3–5 visitor verification questions |
-| `wordlimits` | per-answer word count min/max |
+| `wordlimits` | Per-answer word count min/max |
+| `view` | Paginated embed of full guild config (2 pages) |
 
-### `/review` group *(fallback — requires `manage_roles`)*
-| Subcommand | Purpose |
+### `/review` (ReviewCog, mod-gated)
+
+| Command | Purpose |
 |---|---|
-| `accept_visitor` | Manually accept pending verification in current thread as Visitor |
-| `accept_fan` | Manually accept as RM Fan |
-| `reject` | Reject pending verification in current thread |
+| `accept_visitor` | Accept user in current thread as Visitor |
+| `accept_fan` | Accept user in current thread as Fan |
+| `reject` | Reject user in current thread |
+| `lookup <user_id>` | All verification records for a user, paginated |
+
+### `/setup_verification`
+
+Posts persistent verification embed + registers `VerificationView` in channel.
+Persists `verification_channel_id` and `verification_message_id` to guild config.
+
+### `/debug` (DebugCog, owner-only)
+
+| Command | Purpose |
+|---|---|
+| `errors [count]` | Show last N ERROR/CRITICAL log records (inline or as file) |
+| `download [lines]` | Download tail of `bot.log` as attachment |
 
 ---
 
-## Module Structure
+## Role Assignment Logic
 
 ```
-.
-├── main.py                          # Entry point
-├── config.py                        # Pydantic settings + defaults
-├── bot/
-│   ├── bot.py                       # VerificationBot — wiring + setup_hook
-│   ├── cogs/
-│   │   ├── setup_cog.py             # /setup_verification + /configure
-│   │   └── review_cog.py            # /review fallback commands
-│   ├── views/
-│   │   ├── verification_view.py     # Persistent Visitor/Fan buttons
-│   │   ├── fan_pre_check_view.py    # Ephemeral pre-check + DualTeamModal
-│   │   └── review_view.py           # ReviewView + AIConfirmView
-│   └── modals/
-│       ├── verification_modal.py    # Standard Q&A modal
-│       └── team_input_modal.py      # (legacy) single team input modal
-├── services/
-│   ├── verification_service.py      # Submit orchestration
-│   └── review_service.py            # Thread + finalization + side effects
-├── ai/
-│   └── openrouter_client.py         # LLM calls, prompt selection, validation
-├── db/
-│   ├── models.py                    # Pydantic models (Verification, GuildConfig, …)
-│   ├── mongo_client.py              # Motor init + index creation
-│   ├── verification_repo.py         # Verification CRUD
-│   └── guild_config_repo.py         # GuildConfig CRUD
-└── utils/
-    ├── logger.py                    # stdout (INFO) + file (DEBUG) logging
-    └── validators.py                # Word-count validation
+_assign_role(guild, member, status, verification_type, config):
+  1. Strip roles_to_remove (holding roles — e.g. "Unverified")
+  2. Strip stale outcome roles (visitor/fan/rejected except the one being granted)
+     → enables clean override when /review overrides a previous decision
+  3. Add the new outcome role
 ```
+
+This order (strip → assign) ensures mods can override AI decisions cleanly via
+`/review accept_fan` even if the user was previously auto-accepted as visitor.
 
 ---
 
-## Known Limitations & Planned Work
+## Logging
 
-| Item | Status |
-|---|---|
-| `ReviewView` is not a persistent view — buttons die on restart | Mitigated by `/review` slash fallback |
-| No TTL / auto-expiry on stale PENDING verifications | Planned (MongoDB TTL index) |
-| No per-user rate limiting on submissions | Planned |
-| `/review` commands have no idempotency check in cog (only via `_get_thread_context` status guard) | Acceptable for now |
-| `team_input_modal.py` is superseded by `DualTeamModal` in `fan_pre_check_view.py` | Can be removed |
-| OpenRouter key rotation state is in-memory — lost on restart | Acceptable; rotation resumes from index 0 |
-| No webhook / external notification on decisions | Planned v0.2 |
-| No verification statistics dashboard | Planned v0.2 |
+`utils/logger.py` configures each named logger with:
+- **stdout:** `INFO` and above, formatted with timestamp + level + module
+- **File:** `DEBUG` and above, `RotatingFileHandler` (10MB per file, 5 backups)
+
+Log path: `logs/bot.log`
+
+`/debug errors` and `/debug download` expose these logs to the bot owner in Discord
+without requiring SSH access to the droplet.
+
+---

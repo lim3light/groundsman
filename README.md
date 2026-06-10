@@ -1,274 +1,355 @@
-# Discord Verification Bot
+# Groundsman
 
-A production-grade Discord verification bot with AI-assisted moderation. Users submit verification answers through Discord modals; moderators review via thread-based UI with optional LLM analysis and configurable full automation.
-
-Built with **discord.py**, **Motor** (async MongoDB), and **OpenRouter** (any OpenAI-compatible LLM).
-
+A production-grade Discord verification bot for the Real Madrid fan server. Handles tiered user verification (Visitor and Fan paths) with AI-assisted moderation, automated fast-track decisions for returning users, and a full moderator review system.
+See [CHANGELOG.md](CHANGELOG.md) for a full history of changes.
 ---
 
 ## Features
 
-- **Two verification paths** — Visitor and RM Fan, each with independent question sets
-- **Fan pre-check gate** — ephemeral "other club?" question before the fan modal, with a dedicated dual-team modal that injects a loyalty question and enforces the loyalty rule in the LLM prompt
-- **Thread-based mod review** — private thread per submission with submission embed, answer history, and previous verification record
-- **Manual review** — dropdown (Accept as Visitor / Accept as RM Fan / Reject) directly in the review thread
-- **AI review** — one-click LLM analysis with recommendation, confidence score, reasoning, and red flags; mod confirms or overrides
-- **Auto-moderation** — optional mode where the bot finalizes decisions autonomously when LLM confidence meets a configurable threshold
-- **Per-guild API key rotation** — up to 5 OpenRouter keys per guild, round-robin rotated; falls back to the env key
-- **Role management** — grant result roles on decision; strip configurable holding roles on any finalization
-- **Verification history** — previous submission status shown in every review embed
-- **Slash command fallback** — `/review` commands allow mods to accept/reject directly if the bot restarted and thread buttons are dead
-- **Full per-guild config** — channels, roles, questions, word limits, auto-mode threshold — all configurable without touching code
+- **Two verification paths:** Visitor (general access) and Madridista (fan with full access)
+- **Fan pre-check flow:** Asks if user supports another club; routes to a combined single-modal form to stay within Discord's API constraints
+- **Content filter:** Blocks slurs, links, and leetspeak evasion before submission; flags username and display name too
+- **Word count validation:** Per-answer min/max configurable per guild
+- **Minimum account age gate:** Blocks new accounts from applying
+- **Fast-track for returning users:** Auto-assigns previous role without mod queue
+- **Auto-moderation:** LLM makes accept/reject decisions at a configurable confidence threshold; falls back to manual on low confidence or failure
+- **Manual review:** Dropdown in mod thread + `/review` slash commands as fallback
+- **AI analysis on demand:** Mods can trigger LLM analysis in any thread with a button
+- **Role override:** Strip + reassign logic ensures clean overrides (mod `/review accept_fan` after an AI auto-accepted as visitor works correctly)
+- **Rejection notice:** Rejected users get a mention in the public log channel
+- **Per-guild config:** All settings (roles, channels, questions, keys, thresholds) stored in MongoDB per guild
+- **OpenRouter key rotation:** Up to 5 API keys per guild, used round-robin
+- **Debug commands:** Owner-only log viewing without SSH access
 
 ---
 
 ## Requirements
 
-- Python 3.10+
-- MongoDB 5.0+ (or Atlas)
-- A Discord bot application with **Server Members** and **Message Content** intents
-- An [OpenRouter](https://openrouter.ai) API key (free tier works)
+- Python 3.11+
+- MongoDB (Atlas or self-hosted)
+- Discord bot token with `members` and `message_content` intents
+- OpenRouter API key
 
 ---
 
-## Installation
+## Local Setup
 
 ```bash
-git clone <repo-url>
-cd <repo-dir>
+git clone <repo>
+cd groundsman
+
+python -m venv .venv
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
+
 cp env.example .env
-# Edit .env with your credentials
+# Edit .env — see Environment Variables below
+
 python main.py
+```
+
+---
+
+## Docker Setup
+
+```bash
+cp env.example .env
+# Edit .env
+
+docker compose up -d
+```
+
+The container uses `tini` as PID 1 and runs as a non-root user. Logs are written to `logs/bot.log` inside the container. Mount the `logs/` directory if you want persistent log access:
+
+```yaml
+volumes:
+  - ./logs:/app/logs
 ```
 
 ---
 
 ## Environment Variables
 
-```env
-# Discord (any of these names work)
-DISCORD_TOKEN=your_bot_token_here
-
-# MongoDB
-MONGO_URI=mongodb://localhost:27017
-MONGO_DB_NAME=verificationbot
-
-# OpenRouter
-OPENROUTER_API_KEY=your_openrouter_key_here
-OPENROUTER_MODEL=meta-llama/llama-3.1-8b-instruct:free
-
-# Optional — enables instant guild-scoped command sync during development
-GUILD_ID=your_guild_id_here
-```
-
----
-
-## Discord Bot Setup
-
-In the [Discord Developer Portal](https://discord.com/developers/applications):
-
-1. Create an application → Bot
-2. Enable **Server Members Intent** and **Message Content Intent**
-3. OAuth2 → URL Generator: scopes `bot` + `applications.commands`, permissions:
-   - Manage Roles
-   - Send Messages
-   - Create Public Threads
-   - Send Messages in Threads
-   - Read Message History
-   - Embed Links
+| Variable | Required | Default | Notes |
+|---|---|---|---|
+| `DISCORD_TOKEN` | ✅ | — | Also accepted as `DISCORD_BOT_TOKEN` |
+| `MONGO_URI` | ✅ | `mongodb://localhost:27017` | Atlas URI or local |
+| `MONGO_DB_NAME` | | `verificationbot` | |
+| `OPENROUTER_API_KEY` | ✅ | — | Fallback key; guild keys override per-request |
+| `OPENROUTER_MODEL` | | `meta-llama/llama-3.1-8b-instruct:free` | Any OpenRouter model string |
+| `OPENROUTER_TIMEOUT` | | `30` | Seconds |
+| `GUILD_ID` | | — | Set for instant guild-scoped slash command sync during dev |
+| `OWNER_ID` | | — | Discord user ID for owner-only commands |
 
 ---
 
 ## First-Time Server Setup
 
-Run these slash commands **in order** after inviting the bot:
+After inviting the bot and starting it:
 
-### 1. Configure channels
-
+**1. Configure channels**
 ```
 /configure channels
   mod_review: #mod-review
-  log_channel: #mod-log
+  log_channel: #bot-logs
   welcome_channel: #welcome
+  public_logs_channel: #verification-updates
 ```
 
-### 2. Configure roles
-
+**2. Configure roles**
 ```
 /configure roles
   visitor_role: @Visitor
-  fan_role: @RM Fan
+  fan_role: @Madridista
   rejected_role: @Rejected
 ```
 
-### 3. (Optional) Configure holding roles to strip on finalization
-
+**3. Configure roles to strip on completion** (e.g. an "Unverified" holding role)
 ```
-/configure remove_roles
-  role1: @Unverified
+/configure remove_roles role1: @Unverified
 ```
 
-### 4. (Optional) Customize questions
-
+**4. Set mod roles to ping**
 ```
-/configure visitor_questions q1:"..." q2:"..." q3:"..."
-/configure questions_fans    q1:"..." q2:"..." q3:"..."
+/configure mod_roles role1: @Moderators role2: @Admins
 ```
 
-### 5. (Optional) Set word limits
-
+**5. Post the verification message**
 ```
-/configure wordlimits minimum:5 maximum:60
-```
-
-### 6. Post the verification message
-
-```
+# Run this inside the channel you want the verify buttons in:
 /setup_verification
 ```
-Run this in the channel where users should verify. Posts the persistent Visitor / Fan buttons.
+
+Everything else has sensible defaults. Use `/configure view` to inspect the full current config.
 
 ---
 
-## AI & Auto-Moderation
+## Configuration Commands
 
-### Manual AI analysis
+All `/configure` commands require administrator permission or bot owner.
 
-In any review thread, click **🤖 AI Analyze**. The bot calls the LLM and posts an embed with recommendation, confidence, reasoning, and red flags. The mod then confirms or overrides.
-
-### Auto-moderation
+### Roles
 
 ```
-/configure auto_mode enabled:True confidence_threshold:85
+/configure roles visitor_role fan_role rejected_role
 ```
-
-When enabled, the bot runs AI analysis immediately after thread creation. If confidence meets or exceeds the threshold, it finalizes the decision automatically (role assignment, log, welcome, archive) with `review_method=LLM`. If confidence falls short, the analysis is posted in the thread and mods decide manually.
-
-| Parameter | Range | Default |
-|---|---|---|
-| `confidence_threshold` | 50–100 | 80 |
-
-All auto-decisions are recorded with `reviewed_by=bot` and `review_method=LLM` in the database for full audit trail.
-
-### Per-guild API keys
+Sets which Discord roles are assigned on each verification outcome.
 
 ```
-/configure openrouter_keys key1:"sk-or-..." key2:"sk-or-..." ...
+/configure remove_roles role1 [role2..role5]
 ```
+Up to 5 roles stripped from the user on any finalization (accept or reject). Typically used for a holding "Unverified" role assigned on join.
 
-Up to 5 keys. Requests rotate round-robin through guild keys. Falls back to the env `OPENROUTER_API_KEY` if none are configured. Key state resets to index 0 on bot restart (acceptable — rotation resumes immediately).
+```
+/configure mod_roles [role1..role5]
+```
+Roles pinged on new review thread creation and on content filter flags.
+
+### Channels
+
+```
+/configure channels mod_review log_channel welcome_channel public_logs_channel
+```
+- **mod_review:** Where private review threads are created
+- **log_channel:** Private mod log (all decisions + filter alerts)
+- **welcome_channel:** Acceptance announcement (with user mention)
+- **public_logs_channel:** Rejection notices visible to the user
+
+### Questions
+
+```
+/configure questions_fans q1 q2 q3 [q4] [q5]
+/configure visitor_questions q1 q2 q3 [q4] [q5]
+```
+Minimum 3, maximum 5 questions per path. The DualTeamModal (dual-club fan path) uses only the first 3 fan questions to stay within Discord's 5-component modal limit.
+
+### Word Limits
+
+```
+/configure wordlimits minimum maximum
+```
+Per-answer word count bounds applied to all answers. Defaults: min=5, max=60.
+
+### Account Age
+
+```
+/configure min-account-age days
+```
+Blocks Discord accounts newer than `days` days. Set to `0` to disable. Range: 0–3650.
+
+### Automation
+
+```
+/configure auto_mode enabled confidence_threshold
+```
+When enabled, the bot runs LLM analysis immediately after thread creation and acts if confidence ≥ threshold. If confidence is below threshold, the analysis is posted in the thread and mods decide. LLM failures always fall back to manual.
+
+```
+/configure fast_track enabled
+```
+Toggle returning-user fast-track. When enabled (default), users with a previous resolved verification bypass the mod queue and are auto-assigned their previous role. A fast-track thread is still created and archived for mod visibility.
+
+### OpenRouter Keys
+
+```
+/configure openrouter_keys key1 [key2..key5]
+```
+Per-guild API keys rotated round-robin across LLM requests. Falls back to the env-level key if none are configured.
 
 ---
 
-## Manual Review Fallback
+## Moderator Reference
 
-`ReviewView` (the dropdown buttons in mod threads) is **not a persistent view** — it is created per-submission and lives in memory. If the bot restarts, those buttons become non-functional.
+### Review Thread Controls
 
-Use the `/review` slash commands as a fallback:
+Every new submission creates a private thread in the mod-review channel containing:
+- User embed (avatar, account age, previous verification history if any)
+- Answer fields (question + answer + word count)
+- `@here` ping + mod role ping
+
+The thread has two controls:
+
+**Manual Decision dropdown:**
+- Accept as Visitor
+- Accept as Madridista
+- Reject
+
+**AI Analyze button:** Runs LLM analysis and posts the result with Confirm/Override buttons.
+
+### `/review` Commands
+
+Run these inside a review thread as a fallback or override:
 
 ```
-/review accept_visitor   # in the relevant review thread
-/review accept_fan
-/review reject
+/review accept_visitor   — Accept user in this thread as Visitor
+/review accept_fan       — Accept user in this thread as Madridista
+/review reject           — Reject user in this thread
+/review lookup <user_id> [guild_id]   — View all verification records for a user
 ```
 
-These commands look up the pending verification by thread ID and call the same `ReviewService.finalize()` path as the buttons. The idempotency guard prevents double-processing.
+These commands can override a previously recorded decision (e.g. override an AI auto-accept).
+
+### Fast-Track Threads
+
+Threads prefixed with `[FAST]` were auto-resolved for returning users. No action is needed unless you want to override the decision. Use `/review accept_visitor` / `/review accept_fan` / `/review reject` to override.
+
+### View Current Config
+
+```
+/configure view
+```
+Two-page paginated embed: page 1 shows all settings, page 2 shows current question sets.
 
 ---
 
-## Role Assignment Logic
+## Owner-Only Commands
 
-On any finalization:
+Requires `OWNER_ID` to be set in `.env`.
 
-1. **ACCEPTED** → grant `visitor_role_id` or `fan_role_id` based on `final_role_type` (which reflects the mod's explicit decision, not the user's application type)
-2. **REJECTED** → grant `rejected_role_id` (if configured)
-3. **Always** → strip any roles listed in `roles_to_remove` (idempotent — roles the member doesn't hold are skipped silently)
-
-`final_role_type` is stored separately from `verification_type`, so a user who applied as Fan but was accepted as Visitor is recorded correctly in both the database and the log embed.
+```
+/debug errors [count]     — Last N ERROR/CRITICAL log records (inline or as file)
+/debug download [lines]   — Download tail of bot.log as attachment
+```
 
 ---
 
-## Logging
+## Verification Flows (User-Facing)
 
-Structured log lines to **stdout** (INFO+) and **logs/bot.log** (DEBUG+).
+### Visitor
 
-Format: `YYYY-MM-DD HH:MM:SS | LEVEL    | module | message`
+1. Click **Verify as Visitor** in the verification channel
+2. Fill in the visitor questions modal (5 questions, word limits enforced)
+3. Submit → "Your verification has been submitted and is under review"
+4. Mod reviews and accepts or rejects
+5. On acceptance: visitor role assigned, welcome message posted
+6. On rejection: rejection notice posted in public log channel
 
-Key log events: submission accepted/rejected, thread created, LLM analysis result, verification finalized, role assigned/stripped, auto-mode decision.
+### Madridista (Fan)
+
+1. Click **Verify as Madridista**
+2. Pre-check: "Do you support any other football club besides Real Madrid?"
+   - **No, Real Madrid only** → standard 5-question fan modal
+   - **Yes, I also support another club** → combined modal:
+     - Field 1: Which other club?
+     - Fields 2–4: First 3 fan questions
+     - Field 5: "If your other club played Real Madrid, who would you support?"
+3. Submit → mod review queue (or fast-track if returning user)
+4. On acceptance: fan role assigned, welcome message posted
+
+**Note for dual-club fans:** Users who state they would support a European club over Real Madrid are hard-rejected by the AI (confidence 1.0) and by the LLM prompt's loyalty rule. Barcelona and Atletico Madrid supporters are always rejected regardless of other answers. Non-European clubs (MLS, J-League, Saudi Pro League, etc.) are evaluated normally.
+
+### Returning Users (Fast-Track)
+
+If fast-track is enabled and you have a previous resolved verification:
+- Role is assigned automatically based on your previous outcome
+- A `[FAST]` thread is created and immediately archived for mod records
+- Mods can override using `/review` commands in that thread
 
 ---
 
 ## Project Structure
 
 ```
-.
-├── main.py                          # Entry point
-├── config.py                        # Pydantic settings + question defaults
+groundsman/
+├── main.py
+├── config.py
 ├── bot/
-│   ├── bot.py                       # VerificationBot — wiring + lifecycle
+│   ├── bot.py
 │   ├── cogs/
-│   │   ├── setup_cog.py             # /setup_verification + /configure
-│   │   └── review_cog.py            # /review fallback commands
+│   │   ├── setup_cog.py        /configure + /setup_verification
+│   │   ├── review_cog.py       /review commands
+│   │   └── debug_cog.py        /debug commands
 │   ├── views/
-│   │   ├── verification_view.py     # Persistent Visitor / Fan buttons
-│   │   ├── fan_pre_check_view.py    # Ephemeral pre-check + DualTeamModal
-│   │   └── review_view.py           # ReviewView + AIConfirmView
+│   │   ├── verification_view.py   persistent Visitor/Fan buttons
+│   │   ├── fan_pre_check_view.py  FanPreCheckView + DualTeamModal
+│   │   └── review_view.py         ReviewView + AIConfirmView
 │   └── modals/
-│       ├── verification_modal.py    # Standard Q&A modal
-│       └── team_input_modal.py      # Legacy single-field team modal
+│       └── verification_modal.py
 ├── services/
-│   ├── verification_service.py      # Submit orchestration
-│   └── review_service.py            # Thread creation, finalization, side effects
-├── ai/
-│   └── openrouter_client.py         # LLM calls, prompt selection, JSON validation
+│   ├── verification_service.py    submission logic
+│   └── review_service.py          thread + finalization pipeline
 ├── db/
-│   ├── models.py                    # Pydantic models
-│   ├── mongo_client.py              # Motor init + index creation
-│   ├── verification_repo.py         # Verification CRUD
-│   └── guild_config_repo.py         # GuildConfig CRUD
-└── utils/
-    ├── logger.py                    # Dual-handler logger
-    └── validators.py                # Word-count validation
+│   ├── models.py
+│   ├── mongo_client.py
+│   ├── verification_repo.py
+│   └── guild_config_repo.py
+├── ai/
+│   └── openrouter_client.py
+├── utils/
+│   ├── filter.py
+│   ├── validators.py
+│   └── logger.py
+├── owner_control.py
+├── ARCHITECTURE.md
+├── CHANGELOG.md
+├── Dockerfile
+├── docker-compose.yml
+├── requirements.txt
+└── env.example
 ```
 
 ---
 
-## Architecture Summary
+## Default Questions
 
-The bot follows a strict layered architecture:
+Used when a guild has not configured custom questions.
 
-```
-Discord Layer (views, modals, cogs)
-        ↓
-Service Layer (VerificationService, ReviewService)
-        ↓
-Repository Layer (VerificationRepo, GuildConfigRepo)
-        ↓
-MongoDB via Motor (async)
-```
+**Visitor:**
+1. How did you find this server?
+2. What brings you here today?
+3. Tell us a bit about yourself.
+4. Have you read and agreed to the server rules? (yes/no + brief reason)
+5. What are your expectations from this community?
 
-The AI client (`OpenRouterClient`) is called from the service layer only. It never directly writes to Discord or the database — it returns a validated `LLMAnalysis` object or raises `RuntimeError`. All finalization side effects (role assign, log post, welcome post, thread archive) run concurrently via `asyncio.gather` with `return_exceptions=True` so a failure in one does not block the others.
-
-See [ARCHITECTURE.md](ARCHITECTURE.md) for full component diagrams, data flow, and failure-handling tables.
-
----
-
-## Known Limitations
-
-- `ReviewView` buttons die on bot restart — use `/review` commands as fallback
-- No TTL / auto-expiry for stale `PENDING` verifications
-- No per-user rate limiting on submission attempts
-- OpenRouter key rotation index is in-memory (resets to 0 on restart)
-- `team_input_modal.py` is superseded by `DualTeamModal` inside `fan_pre_check_view.py` and can be removed
+**Fan:**
+1. How long have you been a fan and what got you into it?
+2. What is your favourite memory or moment related to your fandom?
+3. How did you find this server?
+4. What do you hope to contribute to this community?
+5. Is there anything else you'd like the mods to know about you?
 
 ---
 
-## Roadmap (v0.2)
+## Changelog
 
-- Persistent `ReviewView` (register with stable `custom_id` set)
-- MongoDB TTL index for auto-expiry of pending verifications
-- Per-user submission rate limiting
-- Verification statistics dashboard (`/stats`)
-- Webhook / external notifications on decisions
-- Mutual server check for fan verification (Discord OAuth2)
+See [CHANGELOG.md](CHANGELOG.md) for a full history of changes.
