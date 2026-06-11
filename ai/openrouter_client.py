@@ -28,19 +28,12 @@ Your task is to analyze a user's verification answers and decide whether they sh
 
 You MUST respond with ONLY a valid JSON object — no markdown, no explanation outside the JSON.
 
-Required JSON structure:
-{
-  "recommendation": "accept" or "reject",
-  "confidence": <float 0.0 to 1.0>,
-  "reasoning": "<2-4 sentences explaining your decision>",
-  "suggested_role": "visitor" or "fan" or null,
-  "red_flags": ["<flag>", ...]
-}
-
 Hard Rules: 
 GIBBERISH WORDS: 
 - Always reject in case there is even one Gibberish filler word(s) in any of the answers.
 - Confidence: 1.0. red_flags: ["gibberish in answers to bypass word limit"]
+- Gen Z lingo, slang is not to be considered gibberish. Use judgment to distinguish between playful language and nonsense. 
+- Example of gen Z lingo are - ["rizz", "w", "l", "cap", "no cap", "mid", "ate", "slay", "delulu", "lowkey", "highkey", "cooked", "cooking", "let him cook", "touch grass", "npc", "aura", "aura farming", "sigma", "bet", "iykyk", "main character", "it's giving", "bussin", "cringe", "glow up", "drip", "mog", "mogging", "looksmaxxing", "unc", "chopped", "chat", "goated", "based"] etc.
 
 
 Guidelines:
@@ -88,19 +81,18 @@ CONFIDENCE:
 #   this rule does not apply — evaluate normally.
 # """
 
+# {
+#   "recommendation": "accept" or "reject",
+#   "confidence": <float 0.0 to 1.0>,
+#   "reasoning": "<2-4 sentences>",
+#   "suggested_role": "visitor" or "fan" or null,
+#   "red_flags": ["<flag>", ...]
+# }
 
 
 SYSTEM_PROMPT_FAN = """You are a moderation assistant for a Real Madrid fan Discord server.
 
 Analyze the user's verification answers and return ONLY a valid JSON object — no markdown, no text outside JSON.
-
-{
-  "recommendation": "accept" or "reject",
-  "confidence": <float 0.0 to 1.0>,
-  "reasoning": "<2-4 sentences>",
-  "suggested_role": "visitor" or "fan" or null,
-  "red_flags": ["<flag>", ...]
-}
 
 --- HARD RULES (override everything else) ---
 
@@ -111,7 +103,6 @@ BARCELONA / ATLETICO MADRID:
     --Look for explicit statements of fandom, preference, loyalty, or identification.
 - Confidence: 1.0. red_flags: ["Supporter of Barcelona/Atletico Madrid"]
 
-
 DUAL-CLUB LOYALTY:
 - If the user supports another European club AND states they would support that club over Real Madrid: reject.
 - Confidence: 1.0. red_flags: ["Stated preference for a rival European club over Real Madrid"]
@@ -120,6 +111,9 @@ DUAL-CLUB LOYALTY:
 GIBBERISH WORDS: 
 - Always reject in case there is even one Gibberish filler word(s) in any of the answers.
 - Confidence: 1.0. red_flags: ["gibberish in answers to bypass word limit"]
+- Gen Z lingo, slang is not to be considered gibberish. Use judgment to distinguish between playful language and nonsense. 
+- Example of gen Z lingo are - ["rizz", "w", "l", "golazo", "cap", "no cap", "mid", "ate", "slay", "delulu", "lowkey", "highkey", "cooked", "cooking", "let him cook", "touch grass", "npc", "aura", "aura farming", "sigma", "bet", "iykyk", "main character", "it's giving", "bussin", "cringe", "glow up", "drip", "mog", "mogging", "looksmaxxing", "unc", "chopped", "chat", "goated", "based"] etc.
+- 9248 is not a random number, it refers to the Sergio Ramos goal from 2014 Champions League final.
 
 --- SOFT RULES (use judgment) ---
 
@@ -177,15 +171,18 @@ def _parse_and_validate(raw: str) -> LLMAnalysis:
     Raises ValueError if the output is structurally invalid.
     """
     # Strip markdown code fences if the model wrapped its output
-    clean = raw.strip()
-    if clean.startswith("```"):
-        clean = clean.split("```")[1]
-        if clean.startswith("json"):
-            clean = clean[4:]
-    clean = clean.strip()
+    # clean = raw.strip()
+    # if clean.startswith("```"):
+    #     clean = clean.split("```")[1]
+    #     if clean.startswith("json"):
+    #         clean = clean[4:]
+    # clean = clean.strip()
 
-    data = json.loads(clean)  # raises json.JSONDecodeError on bad JSON
+    
+    data = json.loads(raw)  ###
+    # print(data)
 
+    
     recommendation = data.get("recommendation", "").lower()
     if recommendation not in ("accept", "reject"):
         raise ValueError(f"Invalid recommendation: {recommendation!r}")
@@ -240,18 +237,10 @@ class OpenRouterClient:
     ) -> LLMAnalysis:
         """
         Send verification answers to the LLM and return a structured analysis.
-        Raises RuntimeError if the response is unparseable or times out.
+        Retries transient/parse failures (rotating keys); fails fast on
+        timeout/connection errors. Raises RuntimeError when exhausted.
         """
-
-        ### adding option to pick key form the list of them 
-
-
-        key, key_label = self._pick_key(guild_id, guild_keys or []) ## key label for logs and debugging
-
         user_prompt = _build_user_prompt(verification_type, answers)
-
-
-        ### split prompt
         system_prompt = (
             SYSTEM_PROMPT_FAN
             if verification_type == VerificationType.FAN
@@ -263,113 +252,97 @@ class OpenRouterClient:
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
             ],
-            "max_tokens": 1500,
+            "max_tokens": 3000,
             "response_format": {
-                  "type": "json_schema",
-                  "json_schema": {
+                "type": "json_schema",
+                "json_schema": {
                     "name": "analysis",
                     "strict": True,
                     "schema": {
-                      "type": "object",
-                      "properties": {
-                        "recommendation": {
-                          "type": "string",
-                          "enum": ["accept", "reject"],
-                          "description": "Recommendation decision"
+                        "type": "object",
+                        "properties": {
+                            "recommendation": {"type": "string", "enum": ["accept", "reject"]},
+                            "confidence": {"type": "number", "minimum": 0.0, "maximum": 1.0},
+                            "reasoning": {"type": "string"},
+                            "suggested_role": {"type": ["string", "null"], "enum": ["visitor", "fan", None]},
+                            "red_flags": {"type": "array", "items": {"type": "string"}},
                         },
-                        "confidence": {
-                          "type": "number",
-                          "minimum": 0.0,
-                          "maximum": 1.0,
-                          "description": "Confidence score between 0.0 and 1.0"
-                        },
-                        "reasoning": {
-                          "type": "string",
-                          "description": "2-4 sentence explanation"
-                        },
-                        "suggested_role": {
-                          "type": ["string", "null"],
-                          "enum": ["visitor", "fan", None],
-                          "description": "Suggested role, if applicable"
-                        },
-                        "red_flags": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          },
-                          "description": "List of red flags; may be empty"
-                        }
-                      },
-                      "required": [
-                        "recommendation",
-                        "confidence",
-                        "reasoning",
-                        "suggested_role",
-                        "red_flags"
-                      ],
-                      "additionalProperties": False
-                    }
-                  }
+                        "required": ["recommendation", "confidence", "reasoning", "suggested_role", "red_flags"],
+                        "additionalProperties": False,
+                    },
                 },
-                "structured_outputs": True,
-                }
+            },
+        }
 
+        last_error: str = "unknown error"
+        max_attempts = settings.OPENROUTER_MAX_ATTEMPTS
 
-        log.debug(
-            "Calling OpenRouter: model=%s type=%s guild=%s key=%s",
-            settings.OPENROUTER_MODEL,
-            verification_type.value,
-            guild_id,
-            key_label,   # logs "guild_key_1", "guild_key_2", or "env"
-        )
-        # print("Calling OpenRouter: model=%s type=%s guild=%s key=%s",
-        #     settings.OPENROUTER_MODEL,
-        #     verification_type.value,
-        #     guild_id,
-        #     key_label,   # logs "guild_key_1", "guild_key_2", or "env"
-        # )
-        # print(key)
-        try:
-            response = await asyncio.wait_for(
-                self._http.post(
-                    "/chat/completions",
-                    json=payload,
-                    headers={"Authorization": f"Bearer {key}"},  # overrides client-level header
-                ),
-                timeout=settings.OPENROUTER_TIMEOUT,
-            )
-            response.raise_for_status()
-
-
-
-        except asyncio.TimeoutError:
-            log.error("OpenRouter request timed out after %ds", settings.OPENROUTER_TIMEOUT)
-            raise RuntimeError("AI analysis timed out. Please use manual review.")
-        except httpx.HTTPStatusError as exc:
-            log.error("OpenRouter HTTP error: %s", exc.response.text)
-            raise RuntimeError(f"AI service returned an error ({exc.response.status_code}).")
-        except httpx.RequestError as exc:
-            log.error("OpenRouter request error: %s", exc)
-            raise RuntimeError("Could not reach AI service. Please use manual review.")
-
-        data = response.json()
-        raw_content: str = data["choices"][0]["message"]["content"] ## raw data parsing
-
-
-        try:
-            analysis = _parse_and_validate(raw_content)
-        except (json.JSONDecodeError, ValueError, KeyError) as exc:
-            log.error("LLM output validation failed: %s | raw=%r", exc, raw_content)
-            raise RuntimeError(
-                "AI returned an unreadable response. Please use manual review."
+        for attempt in range(1, max_attempts + 1):
+            key, key_label = self._pick_key(guild_id, guild_keys or [])
+            log.debug(
+                "Calling OpenRouter: model=%s type=%s guild=%s key=%s attempt=%d/%d",
+                settings.OPENROUTER_MODEL, verification_type.value, guild_id,
+                key_label, attempt, max_attempts,
             )
 
-        log.info(
-            "LLM analysis complete: recommendation=%s confidence=%.2f",
-            analysis.recommendation,
-            analysis.confidence,
-        )
-        return analysis
+            try:
+                response = await asyncio.wait_for(
+                    self._http.post(
+                        "/chat/completions",
+                        json=payload,
+                        headers={"Authorization": f"Bearer {key}"},
+                    ),
+                    timeout=settings.OPENROUTER_TIMEOUT,
+                )
+            except asyncio.TimeoutError:
+                log.error("OpenRouter timed out after %ds", settings.OPENROUTER_TIMEOUT)
+                raise RuntimeError("AI analysis timed out. Please use manual review.")
+            except httpx.RequestError as exc:
+                log.error("OpenRouter request error: %s", exc)
+                raise RuntimeError("Could not reach AI service. Please use manual review.")
+
+            if response.status_code == 429:
+                last_error = "rate limited (429)"
+                log.warning("Rate limited on key=%s (attempt %d/%d), rotating",
+                            key_label, attempt, max_attempts)
+                await asyncio.sleep(0.5 * attempt)
+                continue
+            try:
+                response.raise_for_status()
+            except httpx.HTTPStatusError as exc:
+                log.error("OpenRouter HTTP error: %s", exc.response.text)
+                raise RuntimeError(f"AI service returned an error ({exc.response.status_code}).")
+
+            data = response.json()
+            if "choices" not in data:
+                last_error = f"no choices: {data.get('error')!r}"
+                log.warning("No choices (attempt %d/%d): %r", attempt, max_attempts, data.get("error"))
+                continue
+
+            choice = data["choices"][0]
+            raw_content = choice.get("message", {}).get("content")
+            if not raw_content:
+                last_error = f"empty content (finish_reason={choice.get('finish_reason')})"
+                log.warning("Empty content (attempt %d/%d): finish_reason=%s",
+                            attempt, max_attempts, choice.get("finish_reason"))
+                continue
+
+            try:
+                analysis = _parse_and_validate(raw_content)
+            except (json.JSONDecodeError, ValueError, KeyError) as exc:
+                last_error = f"parse/validation: {exc}"
+                log.warning("Parse failed (attempt %d/%d): %s | raw=%r",
+                            attempt, max_attempts, exc, raw_content)
+                continue
+
+            log.info("LLM analysis complete: recommendation=%s confidence=%.2f (attempt %d)",
+                     analysis.recommendation, analysis.confidence, attempt)
+            return analysis
+
+        log.error("OpenRouter exhausted %d attempts: %s", max_attempts, last_error)
+        raise RuntimeError("AI returned an unreadable response. Please use manual review.")
+
+
 
     async def close(self) -> None:
         await self._http.aclose()

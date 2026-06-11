@@ -38,6 +38,7 @@ class VerificationStatus(str, Enum):
     ACCEPTED = "accepted"
     REJECTED = "rejected"
     EXPIRED = "expired"
+    RESUBMISSION_REQUESTED = "resubmission_requested"  
 
 
 class ReviewMethod(str, Enum):
@@ -58,7 +59,7 @@ class LLMAnalysis(BaseModel):
     reasoning: str
     suggested_role: Optional[str] = None   # "visitor" | "fan" | null
     red_flags: List[str] = Field(default_factory=list)
-    raw_response: str = ""        # stored for audit
+    raw_response: str = ""        
 
 
 class Verification(BaseModel):
@@ -69,6 +70,7 @@ class Verification(BaseModel):
     final_role_type: Optional[VerificationType] = None ### record ### comma at end make a tuple
     answers: List[QuestionAnswer]
     status: VerificationStatus = VerificationStatus.PENDING
+    resubmission_reason: Optional[str] = None
     thread_id: Optional[str] = None
     reviewed_by: Optional[str] = None
     reviewed_by_username: Optional[str] = None

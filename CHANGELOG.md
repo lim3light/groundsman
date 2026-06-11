@@ -10,6 +10,11 @@ All notable changes to the Verification Bot will be documented here.
 
 Use this section for every merge or local change worth remembering; roll entries into a versioned block when you tag a release.
 
+### 2026-06-12 
+- Fixed parsing issue finally this time, (I think) added OPENROUTER_MAX_ATTEMPTS to retry, in case something breaks.
+- Added `request resubmission` button and command for pending status users. Mods can enter a reason for requesting resubmission. User gets asked to fill verification again. 
+
+
 ### 2026-06-11
 - Now username and display name go through filter as well. Updated check_answers in filter.py and calls in review_service.
 - Enforced json schema with openrouter call, to fix the parsing issue that were leading to "⚠️ Auto-moderation: AI analysis failed — please review manually."

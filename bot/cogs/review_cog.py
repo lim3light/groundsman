@@ -48,6 +48,7 @@ def _verification_embed(v: Verification, idx: int, total: int) -> discord.Embed:
         VerificationStatus.REJECTED: discord.Colour.red(),
         VerificationStatus.PENDING:  discord.Colour.gold(),
         VerificationStatus.EXPIRED:  discord.Colour.dark_grey(),
+        VerificationStatus.RESUBMISSION_REQUESTED: discord.Colour.yellow(),
     }.get(v.status, discord.Colour.blurple())
 
     embed = discord.Embed(
@@ -306,6 +307,47 @@ class ReviewCog(commands.Cog, name="Review"):
         log.info(
             "review lookup: user=%s guild=%s records=%d by=%s",
             user_id, target_guild, len(records), interaction.user,
+        )
+
+
+
+    ##### Adding resubmit slahs comand here 
+
+    @review_group.command(
+        name="resubmit",
+        description="Request user to resubmit verification with a given reason",
+    )
+    @app_commands.describe(reason="What the user should address in their resubmission")
+    async def resubmit(self, interaction: discord.Interaction, reason: str) -> None:
+        await interaction.response.defer(thinking=True)
+
+        ctx = await self._get_thread_context(interaction)
+        if ctx is None:
+            return
+
+        verification, config = ctx
+
+        success = await self.bot.review_service.request_resubmission(
+            guild=interaction.guild,
+            thread=interaction.channel,
+            verification=verification,
+            mod=interaction.user,
+            reason=reason,
+            config=config,
+        )
+
+        if not success:
+            await interaction.followup.send(
+                "This verification has already been resolved — no action taken."
+            )
+            return
+
+        await interaction.followup.send(
+            f"Resubmission requested — {interaction.user.mention} notified."
+        )
+        log.info(
+            "review resubmit: thread=%s user=%s by=%s",
+            interaction.channel.id, verification.user_id, interaction.user,
         )
 
 

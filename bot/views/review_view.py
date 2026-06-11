@@ -153,6 +153,94 @@ class AIConfirmView(discord.ui.View):
         )
 
 
+############### resub view 
+
+class ResubmitReasonModal(discord.ui.Modal, title="Request Resubmission"):
+    reason: discord.ui.TextInput = discord.ui.TextInput(
+        label="Reason / what to fix",
+        placeholder="Tell the user what to address in their resubmission...",
+        style=discord.TextStyle.paragraph,
+        required=True,
+        min_length=10,
+        max_length=800,
+        custom_id="resubmit_reason",
+    )
+
+    def __init__(
+        self,
+        verification: Verification,
+        review_service: ReviewService,
+        config: GuildConfig,
+        parent_view: discord.ui.View,
+    ) -> None:
+        super().__init__(timeout=180)
+        self._verification = verification
+        self._review_service = review_service
+        self._config = config
+        self._parent_view = parent_view
+
+    async def on_submit(self, interaction: discord.Interaction) -> None:
+        await interaction.response.defer(thinking=True)
+
+        guild = interaction.guild
+        thread = interaction.channel
+
+        if guild is None or not isinstance(thread, discord.Thread):
+            await interaction.followup.send("Must be run in a review thread.", ephemeral=True)
+            return
+
+        success = await self._review_service.request_resubmission(
+            guild=guild,
+            thread=thread,
+            verification=self._verification,
+            mod=interaction.user,
+            reason=self.reason.value,
+            config=self._config,
+        )
+
+        if not success:
+            await interaction.followup.send(
+                "This verification has already been resolved — no action taken.",
+                ephemeral=True,
+            )
+            return
+
+        # Disable parent view controls
+        self._parent_view.stop()
+        for item in self._parent_view.children:
+            item.disabled = True 
+
+        await interaction.followup.send(
+            f"Resubmission requested — {interaction.user.mention} notified in public log."
+        )
+        log.info(
+            "ResubmitReasonModal submitted: thread=%s by=%s",
+            thread.id, interaction.user,
+        )
+
+    async def on_error(self, interaction: discord.Interaction, error: Exception) -> None:
+        log.error("ResubmitReasonModal error: %s", error, exc_info=True)
+        msg = "Something went wrong. Try again."
+        if interaction.response.is_done():
+            await interaction.followup.send(msg, ephemeral=True)
+        else:
+            await interaction.response.send_message(msg, ephemeral=True)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 # ─── Main Review View ─────────────────────────────────────────────────────────
 
 class ReviewView(discord.ui.View):
@@ -186,6 +274,8 @@ class ReviewView(discord.ui.View):
         emoji="🤖",
         row=1,
     )
+
+
     async def ai_analyze_btn(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
@@ -304,3 +394,26 @@ class ReviewView(discord.ui.View):
             status.value,
             mod,
         )
+
+
+
+    @discord.ui.button(
+        label="Request Resubmit",
+        style=discord.ButtonStyle.secondary,
+        emoji="🔄",
+        row=1,
+    )
+
+
+    #### button defn
+
+    async def resubmit_btn(
+        self, interaction: discord.Interaction, button: discord.ui.Button
+    ) -> None:
+        modal = ResubmitReasonModal(
+            verification=self._verification,
+            review_service=self._review_service,
+            config=self._config,
+            parent_view=self,
+        )
+        await interaction.response.send_modal(modal)

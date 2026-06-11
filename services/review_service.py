@@ -182,6 +182,7 @@ def _log_embed(
         colour=colour,
         timestamp=datetime.utcnow(),
     )
+    
     embed.add_field(
         name="User",
         value=f"<@{verification.user_id}> (`{verification.username}`)",
@@ -669,7 +670,86 @@ class ReviewService:
         ping = _mod_ping(config)
         if ping:
             await channel.send(ping)
+
+
     
+    ################## resubmission request services 
+    async def request_resubmission(
+        self,
+        guild: discord.Guild,
+        thread: discord.Thread,
+        verification: Verification,
+        mod: discord.Member,
+        reason: str,
+        config: GuildConfig,
+    ) -> bool:
+        """
+        Mark verification as resubmission_requested, notify user, archive thread.
+        Returns False if the record was already resolved (idempotency guard).
+        """
+        updated = await self._verifications.request_resubmission(
+            thread_id=str(thread.id),
+            mod_id=str(mod.id),
+            mod_username=str(mod),
+            reason=reason,
+        )
+        if updated is None:
+            log.warning(
+                "request_resubmission: no pending record found for thread=%s", thread.id
+            )
+            return False
+
+        member: Optional[discord.Member] = guild.get_member(int(verification.user_id))
+
+        results = await asyncio.gather(
+            self._post_resubmission_notice(guild, member, reason, config),
+            self._archive_thread(thread),
+            return_exceptions=True,
+        )
+        for label, result in zip(["resubmit_notice", "thread_archive"], results):
+            if isinstance(result, Exception):
+                log.error(
+                    "request_resubmission side-effect '%s' failed: %s", label, result
+                )
+
+        log.info(
+            "Resubmission request complete: user=%s thread=%s by=%s",
+            verification.user_id, thread.id, mod,
+        )
+        return True
+
+
+    async def _post_resubmission_notice(
+        self,
+        guild: discord.Guild,
+        member: Optional[discord.Member],
+        reason: str,
+        config: GuildConfig,
+    ) -> None:
+        if member is None or not config.public_log_channel_id:
+            return
+        channel = guild.get_channel(int(config.public_log_channel_id))
+        if not isinstance(channel, discord.TextChannel):
+            return
+
+        embed = discord.Embed(
+            title="Verification — Changes Requested",
+            description=(
+                "Mods have reviewed your application and need some changes before it can be approved.\n\n"
+                f"**What to address:**\n{reason}\n\n"
+                "Please click the verify button again when you're ready to resubmit."
+            ),
+            colour=discord.Colour.yellow(),
+            timestamp=datetime.utcnow(),
+        )
+        embed.set_footer(text="Your previous submission has been closed.")
+
+        await channel.send(content=member.mention, embed=embed)
+        log.info("Resubmission notice sent: user=%s guild=%s", member.id, guild.id)
+
+
+    
+
 
 
 

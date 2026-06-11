@@ -159,3 +159,34 @@ class VerificationRepository:
             method.value,
         )
         return Verification(**result)
+
+
+##################### resubmission request function
+
+    async def request_resubmission(
+        self,
+        thread_id: str,
+        mod_id: str,
+        mod_username: str,
+        reason: str,
+    ) -> Optional[Verification]:
+        now = datetime.utcnow()
+        result = await self._col.find_one_and_update(
+            {"thread_id": thread_id, "status": VerificationStatus.PENDING.value},
+            {
+                "$set": {
+                    "status": VerificationStatus.RESUBMISSION_REQUESTED.value,
+                    "reviewed_by": mod_id,
+                    "reviewed_by_username": mod_username,
+                    "reviewed_at": now,
+                    "updated_at": now,
+                    "resubmission_reason": reason,
+                }
+            },
+            return_document=True,
+        )
+        if result is None:
+            return None
+        result.pop("_id", None)
+        log.info("Resubmission requested: thread=%s by=%s", thread_id, mod_username)
+        return Verification(**result)
