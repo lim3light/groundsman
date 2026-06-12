@@ -518,7 +518,7 @@ class ReviewService:
             return None
 
         embed = _submission_embed(verification, previous_verification, member)
-        await thread.send(embed=embed, view=review_view)
+        await thread.send(content=member.mention, embed=embed, view=review_view)
         await thread.send("@here")      
         ping = _mod_ping(config)
         if ping:
@@ -675,7 +675,7 @@ class ReviewService:
     
     ################## resubmission request services 
     async def request_resubmission(
-        self,
+            self,
         guild: discord.Guild,
         thread: discord.Thread,
         verification: Verification,
@@ -683,10 +683,6 @@ class ReviewService:
         reason: str,
         config: GuildConfig,
     ) -> bool:
-        """
-        Mark verification as resubmission_requested, notify user, archive thread.
-        Returns False if the record was already resolved (idempotency guard).
-        """
         updated = await self._verifications.request_resubmission(
             thread_id=str(thread.id),
             mod_id=str(mod.id),
@@ -695,12 +691,22 @@ class ReviewService:
         )
         if updated is None:
             log.warning(
-                "request_resubmission: no pending record found for thread=%s", thread.id
+                "request_resubmission: no eligible (pending/rejected) record for thread=%s",
+                thread.id,
             )
             return False
-
         member: Optional[discord.Member] = guild.get_member(int(verification.user_id))
-
+        # Rejected threads are archived+locked — unlock so the bot can post,
+        # then re-archive at the end regardless of starting state.
+        if thread.archived or thread.locked:
+            try:
+                await thread.edit(archived=False, locked=False)
+            except discord.HTTPException as exc:
+                log.error("Failed to unlock thread %s for resubmission: %s", thread.id, exc)
+        try:
+            await thread.send(f"🔄 **Resubmission requested** by {mod.mention}:\n{reason}")
+        except discord.HTTPException as exc:
+            log.error("Failed to post resubmission note in thread %s: %s", thread.id, exc)
         results = await asyncio.gather(
             self._post_resubmission_notice(guild, member, reason, config),
             self._archive_thread(thread),
@@ -708,16 +714,12 @@ class ReviewService:
         )
         for label, result in zip(["resubmit_notice", "thread_archive"], results):
             if isinstance(result, Exception):
-                log.error(
-                    "request_resubmission side-effect '%s' failed: %s", label, result
-                )
-
+                log.error("request_resubmission side-effect '%s' failed: %s", label, result)
         log.info(
             "Resubmission request complete: user=%s thread=%s by=%s",
             verification.user_id, thread.id, mod,
         )
         return True
-
 
     async def _post_resubmission_notice(
         self,
@@ -852,8 +854,6 @@ class ReviewService:
         verification_type: Optional[VerificationType],
         config: GuildConfig,
     ) -> None:
-
-
         if member is None:
             return
 
@@ -863,7 +863,7 @@ class ReviewService:
             else config.rejected_role_id
         )
 
-        # Strip holding roles before assigning the outcome role
+        # Strip configured holding roles (e.g. "Unverified")
         if config.roles_to_remove:
             roles_to_strip = [
                 r for rid in config.roles_to_remove
@@ -877,41 +877,31 @@ class ReviewService:
                 )
                 log.info(
                     "Stripped %d holding role(s) from member %s: %s",
-                    len(roles_to_strip),
-                    member.id,
-                    [r.name for r in roles_to_strip],
+                    len(roles_to_strip), member.id, [r.name for r in roles_to_strip],
                 )
 
-            ######### OVERRIDERRRR 
-            outcome_role_ids = {
-                config.visitor_role_id,
-                config.fan_role_id,
-                config.rejected_role_id,
-            }
-            outcome_role_ids.discard(role_id)  # never strip the role we're about to grant
-            stale_roles = [
-                r for rid in outcome_role_ids
-                if rid and (r := guild.get_role(int(rid))) is not None and r in member.roles
-            ]
-            if stale_roles:
-                await member.remove_roles(
-                    *stale_roles,
-                    reason=f"Verification override → {status.value}",
-                )
-                log.info(
-                    "Override: stripped %d stale outcome role(s) from member %s: %s",
-                    len(stale_roles),
-                    member.id,
-                    [r.name for r in stale_roles],
-                )
-    
-######################################################################
+        #  strip stale outcome roles (visitor/fan/rejected) — independent of roles_to_remove
+        outcome_role_ids = {config.visitor_role_id, config.fan_role_id, config.rejected_role_id}
+        outcome_role_ids.discard(role_id)  # never strip the role we're about to grant
+        stale_roles = [
+            r for rid in outcome_role_ids
+            if rid and (r := guild.get_role(int(rid))) is not None and r in member.roles
+        ]
+        if stale_roles:
+            await member.remove_roles(
+                *stale_roles,
+                reason=f"Verification override → {status.value}",
+            )
+            log.info(
+                "Stripped %d stale outcome role(s) from member %s: %s",
+                len(stale_roles), member.id, [r.name for r in stale_roles],
+            )
 
         if not role_id:
             log.warning(
                 "No role configured for status=%s type=%s",
                 status.value,
-                verification_type.value if verification_type else "none",  # fix: was crashing on reject
+                verification_type.value if verification_type else "none",
             )
         else:
             role = guild.get_role(int(role_id))
@@ -920,7 +910,6 @@ class ReviewService:
             else:
                 await member.add_roles(role, reason=f"Verification {status.value}")
                 log.info("Role '%s' assigned to member %s", role.name, member.id)
-
 
     async def _post_log(
         self,

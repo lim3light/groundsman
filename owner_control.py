@@ -39,8 +39,8 @@ def is_owner_or_admin() -> Callable:
         if interaction.user.guild_permissions.administrator:
             return True
 
-        if interaction.user.guild_permissions.ban_members:
-            return True
+        # if interaction.user.guild_permissions.ban_members:
+        #     return True
         
         # Neither owner nor admin
         await interaction.response.send_message(
@@ -104,8 +104,8 @@ def owner_or_admin_required(func: Callable) -> Callable:
             return await func(interaction, *args, **kwargs)
         if interaction.user.guild_permissions.administrator:
             return await func(interaction, *args, **kwargs)
-        if interaction.user.guild_permissions.ban_members:
-            return await func(interaction, *args, **kwargs)
+        # if interaction.user.guild_permissions.ban_members:
+        #     return await func(interaction, *args, **kwargs)
         await interaction.response.send_message(
             "You need **Administrator**, **ban_mermeber** permissions or be the bot owner.",
             ephemeral=True,

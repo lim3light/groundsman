@@ -13,7 +13,13 @@ Use this section for every merge or local change worth remembering; roll entries
 ### 2026-06-12 
 - Fixed parsing issue finally this time, (I think) added OPENROUTER_MAX_ATTEMPTS to retry, in case something breaks.
 - Added `request resubmission` button and command for pending status users. Mods can enter a reason for requesting resubmission. User gets asked to fill verification again. 
-
+- `/review resubmit` (and the Request Resubmit button) now also work on REJECTED
+  verifications, not just PENDING. The original record's `final_role_type` is cleared
+  to RESUBMISSION_REQUESTED so fast-track doesn't re-apply the stale rejection on the
+  user's next submission.
+- Fixed: stale outcome roles (visitor/fan/rejected) are now stripped on every
+  finalize(), independent of whether `roles_to_remove` is configured. Previously a
+  rejected→accepted user could end up holding both roles if no holding roles were set.
 
 ### 2026-06-11
 - Now username and display name go through filter as well. Updated check_answers in filter.py and calls in review_service.

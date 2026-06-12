@@ -172,7 +172,13 @@ class VerificationRepository:
     ) -> Optional[Verification]:
         now = datetime.utcnow()
         result = await self._col.find_one_and_update(
-            {"thread_id": thread_id, "status": VerificationStatus.PENDING.value},
+            {
+                "thread_id": thread_id,
+                "status": {"$in": [
+                    VerificationStatus.PENDING.value,
+                    VerificationStatus.REJECTED.value, ### confused rigjt now
+                ]},
+            },
             {
                 "$set": {
                     "status": VerificationStatus.RESUBMISSION_REQUESTED.value,
