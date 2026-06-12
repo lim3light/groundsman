@@ -225,7 +225,8 @@ class SetupCog(commands.Cog, name="Setup"):
                 "**👤 Visitor** — new here and want to look around\n"
                 "**⭐ Madridista** — you're a fan and want full community access\n\n"
                 "A popup will appear with a few short questions. "
-                "Answer honestly and a mod will review your submission shortly. DO NOT use gibberish to bypass word limits."
+                "Answer honestly and a mod will review your submission shortly. DO NOT use gibberish to bypass word limits.\n"
+                "You can answer in English or Spanish."
             ),
             colour=discord.Colour.blurple(),
         )
@@ -513,7 +514,7 @@ class SetupCog(commands.Cog, name="Setup"):
 
     ### channel and other config
 
-    @configure_group.command(name="channels", description="Set mod-review, log, and welcome channels")
+    @configure_group.command(name="channels", description="Set mod-review, log,, public logs and welcome channels")
     @is_owner_or_admin()
     @app_commands.describe(
         mod_review="Channel where review threads will be created",

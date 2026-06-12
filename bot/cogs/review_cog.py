@@ -157,7 +157,7 @@ class ReviewCog(commands.Cog, name="Review"):
 
     review_group = app_commands.Group(
         name = "review",
-        description = "Review commands for verification",
+        description = "Review commands for verification (can override decisions)",
         default_permissions=discord.Permissions(ban_members=True),
     )
 
@@ -315,7 +315,7 @@ class ReviewCog(commands.Cog, name="Review"):
 
     @review_group.command(
         name="resubmit",
-        description="Request user to resubmit verification with a given reason",
+        description="Request user to resubmit with reason (only PENDING/REJECTED)",
     )
     @app_commands.describe(reason="What the user should address in their resubmission")
     async def resubmit(self, interaction: discord.Interaction, reason: str) -> None:

@@ -3,7 +3,7 @@ from __future__ import annotations
 import io
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING, List
+from typing import TYPE_CHECKING, List, Optional
 
 import discord
 from discord import app_commands
@@ -22,6 +22,8 @@ _RECORD_START = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} \| ")
 _MSG_LIMIT = 1900            # under Discord's 2000-char message cap
 _FILE_LIMIT = 9 * 1024 * 1024  # stay under the ~10MB attachment cap
 
+
+_LEVEL_ORDER = {"DEBUG": 10, "INFO": 20, "WARNING": 30, "ERROR": 40, "CRITICAL": 50}
 
 def _read_records() -> List[str]:
     """Split the current log into records, keeping traceback continuation lines."""
@@ -81,6 +83,52 @@ class DebugCog(commands.Cog, name="Debug"):
                 file=discord.File(buf, filename="recent_errors.log"),
                 ephemeral=True,
             )
+
+    @debug_group.command(name="logs", description="Show recent log records, optionally filtered by level")
+    @is_owner()
+    @app_commands.describe(
+        count="How many recent records to show (default 20)",
+        level="Minimum level to include (default: all)",
+    )
+    @app_commands.choices(
+        level=[app_commands.Choice(name=lvl, value=lvl) for lvl in _LEVEL_ORDER]
+    )
+    async def logs(
+        self,
+        interaction: discord.Interaction,
+        count: int = 20,
+        level: Optional[app_commands.Choice[str]] = None,
+    ) -> None:
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        count = max(1, min(count, 500))
+
+        records = _read_records()
+        if level is not None:
+            threshold = _LEVEL_ORDER[level.value]
+            # exact-match instead? swap the line below for:
+            #   if _level_of(r) == level.value
+            records = [r for r in records if _LEVEL_ORDER.get(_level_of(r), 0) >= threshold]
+
+        if not records:
+            await interaction.followup.send(
+                "No matching records in the current log.", ephemeral=True
+            )
+            return
+
+        selected = records[-count:]
+        body = "".join(selected).rstrip()
+        label = f"{level.value}+" if level else "all levels"
+
+        if len(body) <= _MSG_LIMIT:
+            await interaction.followup.send(f"```\n{body}\n```", ephemeral=True)
+        else:
+            buf = io.BytesIO(body.encode("utf-8"))
+            await interaction.followup.send(
+                f"Last {len(selected)} record(s) ({label}):",
+                file=discord.File(buf, filename="recent_logs.log"),
+                ephemeral=True,
+            )
+
 
     @debug_group.command(name="download", description="Download the tail of the current log file")
     @is_owner()
