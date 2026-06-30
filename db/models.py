@@ -92,6 +92,7 @@ class GuildConfig(BaseModel):
     fan_role_id: Optional[str] = None
     rejected_role_id: Optional[str] = None
     fast_track_enabled: bool = True
+    mod_ping_failures_only: bool = False
     min_account_age_days: int = 0
     auto_mode: bool = False
     auto_confidence_threshold: float = 0.75

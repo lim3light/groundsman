@@ -89,12 +89,13 @@ class VerificationRepository:
 
 
     async def get_by_thread(self, thread_id: str) -> Optional[Verification]:
-        """Fetch a verification by its review thread ID."""
-        doc = await self._col.find_one({"thread_id": thread_id})
-        if doc is None:
+        """Fetch the most recent verification for a thread (resubmissions reuse the same thread)."""
+        cursor = self._col.find({"thread_id": thread_id}).sort("created_at", -1).limit(1)
+        doc = await cursor.to_list(length=1)
+        if not doc:
             return None
-        doc.pop("_id", None)
-        return Verification(**doc)
+        doc[0].pop("_id", None)
+        return Verification(**doc[0])
 
     async def set_thread_id(self, user_id: str, guild_id: str, thread_id: str) -> None:
         await self._col.update_one(

@@ -10,6 +10,14 @@ All notable changes to the Verification Bot will be documented here.
 
 Use this section for every merge or local change worth remembering; roll entries into a versioned block when you tag a release.
 
+### 2026-06-26
+- Visitor accepted log embeds now use blue instead of green; fan accepted remains green; rejected remains red.
+- Added `mod_ping_failures_only` bool to `GuildConfig` (default `False`). When enabled, mod role pings are suppressed on normal and fast-track review threads, and are sent only when the content filter fires, the AI fails, or AI confidence falls below the threshold. Enabled via new `ping_on_failures_only` parameter on `/configure mod_roles`. The low-confidence and LLM-failure messages in `_try_auto_finalize` now always include the mod ping string regardless of this setting. `/configure view` page 1 shows the current ping mode next to mod roles.
+- Resubmission notice in the public log channel now includes a **Verify Again** button (user-locked — only the target user can interact). Clicking it opens the same verification path (visitor modal or fan pre-check) as their original submission, skipping the need to find the verify channel.
+- Resubmission answers now post to the **same mod thread** instead of creating a new one. The old thread is unarchived, a "Resubmission Received" separator embed is posted, then the new answers embed + review controls follow. Mod ping respects `mod_ping_failures_only`.
+- AI auto-moderation is skipped for resubmissions — mods always review manually.
+- `VerificationRepository.get_by_thread` now sorts by `created_at` descending so `/review` commands always operate on the most recent submission when a thread has multiple (resubmission case).
+
 ### 2026-06-12 
 - Fixed parsing issue finally this time, (I think) added OPENROUTER_MAX_ATTEMPTS to retry, in case something breaks.
 - Added `request resubmission` button and command for pending status users. Mods can enter a reason for requesting resubmission. User gets asked to fill verification again. 

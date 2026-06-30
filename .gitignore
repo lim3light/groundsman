@@ -11,3 +11,4 @@ test.py
 logs/bot.log
 mod_guide.md
 *.png
+.claude

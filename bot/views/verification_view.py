@@ -219,11 +219,11 @@ class VerificationView(discord.ui.View):
         from bot.views.review_view import ReviewView
         return ReviewView(
             verification=verification,
-            # previous_verification = previous_verification,
             review_service=self._review_service,
             openrouter_client=self._openrouter,
             verification_repo=self._verification_repo,
             config=config,
+            verification_service=self._verification_service,
         )
 
     

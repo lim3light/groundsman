@@ -311,7 +311,7 @@ class ReviewCog(commands.Cog, name="Review"):
 
 
 
-    ##### Adding resubmit slahs comand here 
+    ##### Adding resubmit slahs comand here
 
     @review_group.command(
         name="resubmit",
@@ -327,6 +327,17 @@ class ReviewCog(commands.Cog, name="Review"):
 
         verification, config = ctx
 
+        from bot.views.resubmit_view import ResubmitView
+        resubmit_view = ResubmitView(
+            member_id=int(verification.user_id),
+            verification_type=verification.verification_type,
+            config=config,
+            verification_service=self.bot.verification_service,
+            review_service=self.bot.review_service,
+            verification_repo=self.bot.verification_repo,
+            openrouter_client=self.bot.openrouter_client,
+        )
+
         success = await self.bot.review_service.request_resubmission(
             guild=interaction.guild,
             thread=interaction.channel,
@@ -334,6 +345,7 @@ class ReviewCog(commands.Cog, name="Review"):
             mod=interaction.user,
             reason=reason,
             config=config,
+            resubmit_view=resubmit_view,
         )
 
         if not success:

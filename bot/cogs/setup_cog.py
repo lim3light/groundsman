@@ -68,8 +68,9 @@ def _build_config_pages(
         value=roles_list(config.roles_to_remove),
         inline=False,
     )
+    ping_mode = "failures & AI low-confidence only" if config.mod_ping_failures_only else "all new verifications"
     p1.add_field(
-        name="Mod Roles (pinged)",
+        name=f"Mod Roles (pinged on {ping_mode})",
         value=roles_list(config.mod_role_ids),
         inline=False,
     )
@@ -373,13 +374,14 @@ class SetupCog(commands.Cog, name="Setup"):
 
 
     ########### mod ids to ping
-    @configure_group.command(name="mod_roles", description="Roles to ping for new verifications and content flags")
+    @configure_group.command(name="mod_roles", description="Roles to ping for verifications and/or content flags and AI failures")
     @app_commands.describe(
         role1="First mod role (optional)",
         role2="Second mod role (optional)",
         role3="Third mod role (optional)",
         role4="Fourth mod role (optional)",
         role5="Fifth mod role (optional)",
+        ping_on_failures_only="If True, mod roles are only pinged on filter flags and AI failures/low confidence",
     )
     async def configure_mod_roles(
         self,
@@ -389,14 +391,24 @@ class SetupCog(commands.Cog, name="Setup"):
         role3: Optional[discord.Role] = None,
         role4: Optional[discord.Role] = None,
         role5: Optional[discord.Role] = None,
+        ping_on_failures_only: Optional[bool] = None,
     ) -> None:
         await interaction.response.defer()
         roles = [r for r in (role1, role2, role3, role4, role5) if r is not None]
         config = await self.bot.guild_config_repo.get(str(interaction.guild.id))
-        config.mod_role_ids = [str(r.id) for r in roles]
+        if roles:
+            config.mod_role_ids = [str(r.id) for r in roles]
+        if ping_on_failures_only is not None:
+            config.mod_ping_failures_only = ping_on_failures_only
         await self.bot.guild_config_repo.upsert(config)
+
+        mode_note = (
+            "\nPing mode: **failures & AI low-confidence only**"
+            if config.mod_ping_failures_only
+            else "\nPing mode: **all new verifications**"
+        )
         await interaction.followup.send(
-            f"Mod roles set: {' '.join(r.mention for r in roles)}"
+            f"Mod roles set: {' '.join(r.mention for r in roles) or '*(unchanged)*'}{mode_note}"
         )
 
     ### auto mode config command

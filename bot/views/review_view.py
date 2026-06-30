@@ -15,6 +15,7 @@ from utils.logger import get_logger
 
 if TYPE_CHECKING:
     from services.review_service import ReviewService
+    from services.verification_service import VerificationService
     from ai.openrouter_client import OpenRouterClient
     from db.verification_repo import VerificationRepository
 
@@ -172,12 +173,18 @@ class ResubmitReasonModal(discord.ui.Modal, title="Request Resubmission"):
         review_service: ReviewService,
         config: GuildConfig,
         parent_view: discord.ui.View,
+        verification_service: VerificationService,
+        verification_repo: VerificationRepository,
+        openrouter_client: OpenRouterClient,
     ) -> None:
         super().__init__(timeout=180)
         self._verification = verification
         self._review_service = review_service
         self._config = config
         self._parent_view = parent_view
+        self._verification_service = verification_service
+        self._verification_repo = verification_repo
+        self._openrouter = openrouter_client
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer(thinking=True)
@@ -189,6 +196,17 @@ class ResubmitReasonModal(discord.ui.Modal, title="Request Resubmission"):
             await interaction.followup.send("Must be run in a review thread.", ephemeral=True)
             return
 
+        from bot.views.resubmit_view import ResubmitView
+        resubmit_view = ResubmitView(
+            member_id=int(self._verification.user_id),
+            verification_type=self._verification.verification_type,
+            config=self._config,
+            verification_service=self._verification_service,
+            review_service=self._review_service,
+            verification_repo=self._verification_repo,
+            openrouter_client=self._openrouter,
+        )
+
         success = await self._review_service.request_resubmission(
             guild=guild,
             thread=thread,
@@ -196,6 +214,7 @@ class ResubmitReasonModal(discord.ui.Modal, title="Request Resubmission"):
             mod=interaction.user,
             reason=self.reason.value,
             config=self._config,
+            resubmit_view=resubmit_view,
         )
 
         if not success:
@@ -208,7 +227,7 @@ class ResubmitReasonModal(discord.ui.Modal, title="Request Resubmission"):
         # Disable parent view controls
         self._parent_view.stop()
         for item in self._parent_view.children:
-            item.disabled = True 
+            item.disabled = True
 
         await interaction.followup.send(
             f"Resubmission requested — {interaction.user.mention} notified in public log."
@@ -256,6 +275,7 @@ class ReviewView(discord.ui.View):
         openrouter_client: OpenRouterClient,
         verification_repo: VerificationRepository,
         config: GuildConfig,
+        verification_service: VerificationService,
     ) -> None:
         super().__init__(timeout=None)   # persistent per thread
         self._verification = verification
@@ -263,6 +283,7 @@ class ReviewView(discord.ui.View):
         self._openrouter = openrouter_client
         self._verification_repo = verification_repo
         self._config = config
+        self._verification_service = verification_service
 
         # Add the dropdown
         self._select = ManualDecisionSelect()
@@ -415,5 +436,8 @@ class ReviewView(discord.ui.View):
             review_service=self._review_service,
             config=self._config,
             parent_view=self,
+            verification_service=self._verification_service,
+            verification_repo=self._verification_repo,
+            openrouter_client=self._openrouter,
         )
         await interaction.response.send_modal(modal)

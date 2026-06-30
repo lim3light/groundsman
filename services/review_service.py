@@ -174,7 +174,14 @@ def _log_embed(
     method: ReviewMethod,
 ) -> discord.Embed:
     accepted = status == VerificationStatus.ACCEPTED
-    colour = discord.Colour.green() if accepted else discord.Colour.red()
+    if accepted:
+        colour = (
+            discord.Colour.blue()
+            if verification.final_role_type == VerificationType.VISITOR
+            else discord.Colour.green()
+        )
+    else:
+        colour = discord.Colour.red()
     label = "✅ Accepted" if accepted else "❌ Rejected"
 
     embed = discord.Embed(
@@ -448,14 +455,15 @@ class ReviewService:
             # Post embed + mod ping (no ReviewView controls)
             embed = _fast_track_embed(verification, previous_verification, member)
             await thread.send(embed=embed)
-            await thread.send("@here")      
-            ping = _mod_ping(config)
-            if ping:
-                await thread.send(
-                    f"{ping} — returning user auto-assigned **"
-                    f"{previous_verification.final_role_type.value.capitalize()}** "
-                    f"based on previous record."
-                )
+            await thread.send("@here")
+            if not config.mod_ping_failures_only:
+                ping = _mod_ping(config)
+                if ping:
+                    await thread.send(
+                        f"{ping} — returning user auto-assigned **"
+                        f"{previous_verification.final_role_type.value.capitalize()}** "
+                        f"based on previous record."
+                    )
 
             # Run role assignment, log, welcome, archive concurrently
             side_effects = [
@@ -506,6 +514,59 @@ class ReviewService:
                 previous_verification.final_role_type.value,
             )
 
+        # ── Resubmission: post new answers into the existing thread ─────────────
+        if (
+            previous_verification is not None
+            and previous_verification.status == VerificationStatus.RESUBMISSION_REQUESTED
+            and previous_verification.thread_id
+        ):
+            old_thread_id = previous_verification.thread_id
+            old_thread = None
+            try:
+                fetched = await guild.fetch_channel(int(old_thread_id))
+                if isinstance(fetched, discord.Thread):
+                    old_thread = fetched
+            except discord.HTTPException as exc:
+                log.warning("Resubmission: could not fetch old thread %s: %s", old_thread_id, exc)
+
+            if old_thread is not None:
+                if old_thread.archived or old_thread.locked:
+                    try:
+                        await old_thread.edit(archived=False, locked=False)
+                    except discord.HTTPException as exc:
+                        log.error("Resubmission: failed to unarchive thread %s: %s", old_thread_id, exc)
+
+                await self._verifications.set_thread_id(
+                    verification.user_id, verification.guild_id, old_thread_id
+                )
+
+                separator = discord.Embed(
+                    title="🔄 Resubmission Received",
+                    description=f"<@{verification.user_id}> has submitted a new application.",
+                    colour=discord.Colour.blurple(),
+                )
+                await old_thread.send(embed=separator)
+
+                embed = _submission_embed(verification, None, member)
+                await old_thread.send(embed=embed, view=review_view)
+
+                if not config.mod_ping_failures_only:
+                    ping = _mod_ping(config)
+                    if ping:
+                        await old_thread.send(ping)
+
+                log.info(
+                    "Resubmission posted to existing thread: thread=%s user=%s",
+                    old_thread_id, verification.user_id,
+                )
+                return old_thread
+            else:
+                log.warning(
+                    "Resubmission: old thread not found (%s), creating new thread",
+                    old_thread_id,
+                )
+        # ── End resubmission ─────────────────────────────────────────────────────
+
         # Normal flow continues unchanged from here
         try:
             thread = await channel.create_thread(
@@ -519,10 +580,11 @@ class ReviewService:
 
         embed = _submission_embed(verification, previous_verification, member)
         await thread.send(content=member.mention, embed=embed, view=review_view)
-        await thread.send("@here")      
-        ping = _mod_ping(config)
-        if ping:
-            await thread.send(ping)
+        await thread.send("@here")
+        if not config.mod_ping_failures_only:
+            ping = _mod_ping(config)
+            if ping:
+                await thread.send(ping)
 
         await self._verifications.set_thread_id(
             verification.user_id, verification.guild_id, str(thread.id)
@@ -578,8 +640,10 @@ class ReviewService:
             )
         except RuntimeError as exc:
             log.warning("Auto-mode LLM call failed, falling back to manual: %s", exc)
+            ping = _mod_ping(config)
             await thread.send(
-                "⚠️ **Auto-moderation:** AI analysis failed — please review manually."
+                f"⚠️ **Auto-moderation:** AI analysis failed — please review manually."
+                + (f"\n{ping}" if ping else "")
             )
             return
  
@@ -593,11 +657,13 @@ class ReviewService:
                 thread.id,
             )
             embed = _llm_result_embed(analysis)
+            ping = _mod_ping(config)
             await thread.send(
                 content=(
                     f"🤖 **Auto-moderation:** Confidence **{analysis.confidence * 100:.0f}%** "
                     f"is below the **{config.auto_confidence_threshold * 100:.0f}%** threshold — "
                     f"manual review required."
+                    + (f"\n{ping}" if ping else "")
                 ),
                 embed=embed,
             )
@@ -673,7 +739,7 @@ class ReviewService:
 
 
     
-    ################## resubmission request services 
+    ################## resubmission request services
     async def request_resubmission(
             self,
         guild: discord.Guild,
@@ -682,6 +748,7 @@ class ReviewService:
         mod: discord.Member,
         reason: str,
         config: GuildConfig,
+        resubmit_view: Optional[discord.ui.View] = None,
     ) -> bool:
         updated = await self._verifications.request_resubmission(
             thread_id=str(thread.id),
@@ -708,7 +775,7 @@ class ReviewService:
         except discord.HTTPException as exc:
             log.error("Failed to post resubmission note in thread %s: %s", thread.id, exc)
         results = await asyncio.gather(
-            self._post_resubmission_notice(guild, member, reason, config),
+            self._post_resubmission_notice(guild, member, verification, reason, config, resubmit_view),
             self._archive_thread(thread),
             return_exceptions=True,
         )
@@ -725,8 +792,10 @@ class ReviewService:
         self,
         guild: discord.Guild,
         member: Optional[discord.Member],
+        verification: Verification,
         reason: str,
         config: GuildConfig,
+        resubmit_view: Optional[discord.ui.View] = None,
     ) -> None:
         if member is None or not config.public_log_channel_id:
             return
@@ -739,14 +808,14 @@ class ReviewService:
             description=(
                 "Mods have reviewed your application and need some changes before it can be approved.\n\n"
                 f"**What to address:**\n{reason}\n\n"
-                "Please click the verify button again when you're ready to resubmit."
+                + ("Click the button below to resubmit." if resubmit_view else "Please click the verify button again when you're ready to resubmit.")
             ),
             colour=discord.Colour.yellow(),
             timestamp=datetime.utcnow(),
         )
         embed.set_footer(text="Your previous submission has been closed.")
 
-        await channel.send(content=member.mention, embed=embed)
+        await channel.send(content=member.mention, embed=embed, view=resubmit_view)
         log.info("Resubmission notice sent: user=%s guild=%s", member.id, guild.id)
 
 
