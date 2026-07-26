@@ -258,12 +258,15 @@ class OpenRouterClient:
         guild_keys: Optional[List[str]] = None,
         image_urls: Optional[List[str]] = None,
         clan_tag: Optional[str] = None,
+        model: Optional[str] = None,
+        vision_model: Optional[str] = None,
     ) -> LLMAnalysis:
         """
         Send verification answers to the LLM and return a structured analysis.
         Retries transient/parse failures (rotating keys); fails fast on
         timeout/connection errors. Raises RuntimeError when exhausted.
         When image_urls are provided, uses the vision model with multimodal content.
+        `model`/`vision_model` override the env defaults (per-guild config).
         """
         user_prompt = _build_user_prompt(verification_type, answers, clan_tag)
         system_prompt = (
@@ -276,10 +279,10 @@ class OpenRouterClient:
             user_content: List = [{"type": "text", "text": user_prompt}]
             for url in image_urls:
                 user_content.append({"type": "image_url", "image_url": {"url": url}})
-            model = settings.OPENROUTER_VISION_MODEL
+            model = vision_model or settings.OPENROUTER_VISION_MODEL
         else:
             user_content = user_prompt
-            model = settings.OPENROUTER_MODEL
+            model = model or settings.OPENROUTER_MODEL
 
         payload = {
             "model": model,

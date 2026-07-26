@@ -93,7 +93,9 @@ def _build_config_pages(
             f"Auto-moderation: **{auto_status}**\n"
             f"Confidence Threshold: **{config.auto_confidence_threshold * 100:.0f}%**\n"
             f"Fast-track: **{fast_track_status}**\n"
-            f"OpenRouter Keys: **{len(config.openrouter_keys)}** configured"
+            f"OpenRouter Keys: **{len(config.openrouter_keys)}** configured\n"
+            f"Text Model: `{config.openrouter_model or 'bot default'}`\n"
+            f"Vision Model: `{config.openrouter_vision_model or 'bot default'}`"
         ),
         inline=False,
     )
@@ -371,6 +373,47 @@ class SetupCog(commands.Cog, name="Setup"):
         )
         log.info("OpenRouter keys updated: guild=%s count=%d", interaction.guild.id, len(keys))
 
+
+    @configure_group.command(
+        name="ai_models",
+        description="Set custom OpenRouter models for this guild (leave blank to use the bot default)",
+    )
+    @is_owner_or_admin()
+    @app_commands.describe(
+        text_model="Model used for text-only analysis (e.g. meta-llama/llama-3.1-8b-instruct:free)",
+        vision_model="Model used when avatar/banner images are analyzed",
+        reset="If True, clears both overrides and reverts to the bot default models",
+    )
+    async def configure_ai_models(
+        self,
+        interaction: discord.Interaction,
+        text_model: Optional[str] = None,
+        vision_model: Optional[str] = None,
+        reset: bool = False,
+    ) -> None:
+        await interaction.response.defer()
+
+        config = await self.bot.guild_config_repo.get(str(interaction.guild.id))
+
+        if reset:
+            config.openrouter_model = None
+            config.openrouter_vision_model = None
+        else:
+            if text_model:
+                config.openrouter_model = text_model
+            if vision_model:
+                config.openrouter_vision_model = vision_model
+
+        await self.bot.guild_config_repo.upsert(config)
+
+        await interaction.followup.send(
+            f"Text model: `{config.openrouter_model or 'bot default'}`\n"
+            f"Vision model: `{config.openrouter_vision_model or 'bot default'}`",
+        )
+        log.info(
+            "OpenRouter models updated: guild=%s text=%s vision=%s",
+            interaction.guild.id, config.openrouter_model, config.openrouter_vision_model,
+        )
 
 
     ########### mod ids to ping

@@ -90,6 +90,8 @@ class GuildConfig(BaseModel):
     visitor_questions: List[str] = Field(default_factory=list)
     fan_questions: List[str] = Field(default_factory=list)
     openrouter_keys: List[str] = Field(default_factory=list) ### adding list to store guild wise open router keys
+    openrouter_model: Optional[str] = None  # falls back to settings.OPENROUTER_MODEL when unset
+    openrouter_vision_model: Optional[str] = None  # falls back to settings.OPENROUTER_VISION_MODEL when unset
     roles_to_remove: List[str] = Field(default_factory=list) ### roles to be removed
     visitor_role_id: Optional[str] = None
     fan_role_id: Optional[str] = None

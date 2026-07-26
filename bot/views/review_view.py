@@ -315,6 +315,8 @@ class ReviewView(discord.ui.View):
                 guild_keys=self._config.openrouter_keys,
                 image_urls=image_urls or None,
                 clan_tag=self._verification.clan_tag,
+                model=self._config.openrouter_model,
+                vision_model=self._config.openrouter_vision_model,
             )
 
         except RuntimeError as exc:
