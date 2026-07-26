@@ -27,6 +27,9 @@ Discord Gateway
 │    ├── ManualDecisionSelect (dropdown)                   │
 │    └── AI Analyze → AIConfirmView                        │
 │                                                          │
+│  FlagBypassView (on flag-log embed)                       │
+│    └── Allow & Submit → submit(bypass_filter=True)        │
+│                                                          │
 │  Cogs: SetupCog · ReviewCog · DebugCog                   │
 └──────────────┬──────────────────────────────────────────┘
                │
@@ -67,6 +70,8 @@ Discord Gateway
 │                leetspeak normalization, unidecode        │
 │  validators.py — word-count validation                  │
 │  logger.py   — RotatingFileHandler + stdout             │
+│  profile.py  — fetch avatar/banner/clan_tag for AI       │
+│                image analysis + Verification record      │
 └─────────────────────────────────────────────────────────┘
 ```
 
@@ -87,11 +92,14 @@ User clicks "Verify as Visitor"
   │
   └── VerificationModal (5 questions from config.visitor_questions)
           │
-          └── on_submit → VerificationService.submit()
+          └── on_submit → fetch_user_profile() (avatar/banner/clan_tag)
+                        → VerificationService.submit()
                 │
                 ├── Duplicate guard (re-check)
                 ├── Content filter (answers + username + display_name)
-                │     └── FLAGGED → post_flag_log (async task) + block submission
+                │     └── FLAGGED → post_flag_log (async task, w/ FlagBypassView)
+                │                   + block submission
+                │                   → mod "Allow & Submit" → submit(bypass_filter=True)
                 ├── Word count validation (word_min / word_max)
                 └── Persist Verification document
                         │
@@ -260,6 +268,13 @@ any DB write.
 - Submission is blocked immediately (user sees generic rejection)
 - `post_flag_log()` is fired as an `asyncio.create_task` — async, does not
   hold up the interaction response
+- The flag-log embed carries a `FlagBypassView` (`bot/views/flag_log_view.py`).
+  If a mod judges the flag a false positive (e.g. a slur substring inside an
+  unrelated username), clicking **Allow & Submit** re-runs
+  `VerificationService.submit()` with `bypass_filter=True` — the filter step
+  is skipped entirely and the original raw answers are submitted on the
+  user's behalf, then `post_bypass_notice()` posts a generic "under review"
+  notice to the public log channel (no flag details are shown to the user).
 
 **⚠ Known risk:** `asyncio.create_task` without task retention is a GC
 cancellation risk. The flag log task should be moved into a retained task set
@@ -280,13 +295,23 @@ cancellation risk. The flag log task should be moved into a retained task set
 | Key rotation | Per-guild round-robin via `_counters: dict[str, int]` |
 | Fallback | `RuntimeError` on any failure → mods retain full manual control |
 | Prompt split | `SYSTEM_PROMPT_FAN` vs `SYSTEM_PROMPT_VISITOR` — different loyalty rules |
+| Image analysis | Optional `image_urls` (avatar/banner) switch the request to multimodal content and `settings.OPENROUTER_VISION_MODEL` instead of the text-only `settings.OPENROUTER_MODEL` |
+| Clan tag context | Optional `clan_tag` (Discord server tag) appended to the user prompt |
 
 **Fan prompt hard rules (in priority order):**
 1. Barcelona / Atletico Madrid supporter → always reject (confidence 1.0)
 2. Dual-club loyalty to European club → always reject (confidence 1.0)
 3. Gibberish filler words → always reject (confidence 1.0)
+4. Barcelona / Atletico imagery in avatar or banner → always reject (confidence 1.0)
+5. Other rival club imagery → flagged in `red_flags`, confidence lowered below 0.75
 
-**Visitor prompt:** No loyalty rule. Visitors may support any club.
+**Visitor prompt:** No loyalty rule. Visitors may support any club. Rival
+imagery is flagged (not auto-rejected) and lowers confidence.
+
+Both `ReviewView.ai_analyze_btn()` and `ReviewService._try_auto_finalize()`
+pass `image_urls=[verification.avatar_url, verification.banner_url]` and
+`clan_tag=verification.clan_tag` — these are populated at submission time by
+`utils/profile.py::fetch_user_profile()`.
 
 **`LLMAnalysis` schema:**
 ```python
@@ -312,6 +337,9 @@ verification_type: "visitor" | "fan"
 final_role_type: "visitor" | "fan" | "rejected" | null
 answers: [{ question, answer, word_count }]
 status: "pending" | "accepted" | "rejected" | "expired"
+avatar_url: str | null           # populated by utils/profile.py at submission
+banner_url: str | null
+clan_tag: str | null
 thread_id: str | null
 reviewed_by: str | null          # Discord user ID
 reviewed_by_username: str | null

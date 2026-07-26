@@ -23,19 +23,36 @@ ANALYSIS_SCHEMA = {
 
 
 
+_IMAGE_RULES_VISITOR = """
+PROFILE IMAGES (avatar / banner):
+- You may receive the user's avatar and/or banner images. Analyze them if present.
+- Flag visible rival club logos, crests, kits, or player images in red_flags (e.g. "Avatar shows Barcelona crest").
+- For VISITOR path: do not auto-reject solely based on imagery — flag it and lower confidence.
+- If no rival imagery is detected, do not mention the images at all.
+"""
+
+_IMAGE_RULES_FAN = """
+PROFILE IMAGES (avatar / banner):
+- You may receive the user's avatar and/or banner images. Analyze them if present.
+- Barcelona or Atletico Madrid imagery (crest, kit, colors, player) → hard reject.
+  Confidence: 1.0. red_flags: ["Barcelona/Atletico imagery in avatar or banner"]
+- Other rival European club imagery → flag in red_flags and lower confidence below 0.75.
+- If no rival imagery is detected, do not mention the images at all.
+"""
+
 SYSTEM_PROMPT_VISITOR = """You are a Discord server moderation assistant.
 Your task is to analyze a user's verification answers and decide whether they should be accepted or rejected.
 
 You MUST respond with ONLY a valid JSON object — no markdown, no explanation outside the JSON.
 
-Hard Rules: 
-GIBBERISH WORDS: 
+Hard Rules:
+GIBBERISH WORDS:
 - Always reject in case there is even one Gibberish filler word(s) in any of the answers.
 - Confidence: 1.0. red_flags: ["gibberish in answers to bypass word limit"]
-- Gen Z lingo, slang is not to be considered gibberish. Use judgment to distinguish between playful language and nonsense. 
+- Gen Z lingo, slang is not to be considered gibberish. Use judgment to distinguish between playful language and nonsense.
 - Example of gen Z lingo are - ["rizz", "w", "l", "cap", "no cap", "mid", "ate", "slay", "delulu", "lowkey", "highkey", "cooked", "cooking", "let him cook", "touch grass", "npc", "aura", "aura farming", "sigma", "bet", "iykyk", "main character", "it's giving", "bussin", "cringe", "glow up", "drip", "mog", "mogging", "looksmaxxing", "unc", "chopped", "chat", "goated", "based"] etc.
 
-
+""" + _IMAGE_RULES_VISITOR + """
 Guidelines:
 - Reject if answers are gibberish, evasive, or show intent to spam/troll
 - Accept if answers are genuine, coherent, and meet community expectations
@@ -44,7 +61,7 @@ Guidelines:
 - Be concise — mods will read your reasoning
 
 CONFIDENCE:
-- Reflect actual certainty. Ambiguous or mixed answers should score below 0.75. 
+- Reflect actual certainty. Ambiguous or mixed answers should score below 0.75.
 """
 
 
@@ -91,6 +108,7 @@ CONFIDENCE:
 
 
 SYSTEM_PROMPT_FAN = """You are a moderation assistant for a Real Madrid fan Discord server.
+""" + _IMAGE_RULES_FAN + """
 
 Analyze the user's verification answers and return ONLY a valid JSON object — no markdown, no text outside JSON.
 
@@ -151,6 +169,7 @@ CONFIDENCE:
 def _build_user_prompt(
     verification_type: VerificationType,
     answers: List[QuestionAnswer],
+    clan_tag: Optional[str] = None,
 ) -> str:
     lines = [
         f"Verification type: {verification_type.value.upper()}",
@@ -161,6 +180,9 @@ def _build_user_prompt(
         lines.append(f"Q{i}: {qa.question}")
         lines.append(f"A{i}: {qa.answer}")
         lines.append(f"    (word count: {qa.word_count})")
+        lines.append("")
+    if clan_tag:
+        lines.append(f"User's Discord server tag: {clan_tag}")
         lines.append("")
     return "\n".join(lines)
 
@@ -234,23 +256,36 @@ class OpenRouterClient:
         answers: List[QuestionAnswer],
         guild_id: str = "",
         guild_keys: Optional[List[str]] = None,
+        image_urls: Optional[List[str]] = None,
+        clan_tag: Optional[str] = None,
     ) -> LLMAnalysis:
         """
         Send verification answers to the LLM and return a structured analysis.
         Retries transient/parse failures (rotating keys); fails fast on
         timeout/connection errors. Raises RuntimeError when exhausted.
+        When image_urls are provided, uses the vision model with multimodal content.
         """
-        user_prompt = _build_user_prompt(verification_type, answers)
+        user_prompt = _build_user_prompt(verification_type, answers, clan_tag)
         system_prompt = (
             SYSTEM_PROMPT_FAN
             if verification_type == VerificationType.FAN
             else SYSTEM_PROMPT_VISITOR
         )
+
+        if image_urls:
+            user_content: List = [{"type": "text", "text": user_prompt}]
+            for url in image_urls:
+                user_content.append({"type": "image_url", "image_url": {"url": url}})
+            model = settings.OPENROUTER_VISION_MODEL
+        else:
+            user_content = user_prompt
+            model = settings.OPENROUTER_MODEL
+
         payload = {
-            "model": settings.OPENROUTER_MODEL,
+            "model": model,
             "messages": [
                 {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
+                {"role": "user", "content": user_content},
             ],
             "max_tokens": 3000,
             "response_format": {
@@ -280,9 +315,9 @@ class OpenRouterClient:
         for attempt in range(1, max_attempts + 1):
             key, key_label = self._pick_key(guild_id, guild_keys or [])
             log.debug(
-                "Calling OpenRouter: model=%s type=%s guild=%s key=%s attempt=%d/%d",
-                settings.OPENROUTER_MODEL, verification_type.value, guild_id,
-                key_label, attempt, max_attempts,
+                "Calling OpenRouter: model=%s type=%s guild=%s key=%s attempt=%d/%d images=%d",
+                model, verification_type.value, guild_id,
+                key_label, attempt, max_attempts, len(image_urls) if image_urls else 0,
             )
 
             try:

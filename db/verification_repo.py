@@ -71,6 +71,18 @@ class VerificationRepository:
         return Verification(**doc)
 
 
+    async def get_pending_by_guild(self, guild_id: str) -> List[Verification]:
+        """All PENDING verifications for a guild, oldest first."""
+        cursor = self._col.find(
+            {"guild_id": guild_id, "status": VerificationStatus.PENDING.value}
+        ).sort("created_at", 1)
+
+        out: List[Verification] = []
+        async for doc in cursor:
+            doc.pop("_id", None)
+            out.append(Verification(**doc))
+        return out
+
     async def get_all_for_user(
         self, user_id: str, guild_id: str
     ) -> List[Verification]:
@@ -177,12 +189,13 @@ class VerificationRepository:
                 "thread_id": thread_id,
                 "status": {"$in": [
                     VerificationStatus.PENDING.value,
-                    VerificationStatus.REJECTED.value, ### confused rigjt now
+                    VerificationStatus.REJECTED.value,
                 ]},
             },
             {
                 "$set": {
                     "status": VerificationStatus.RESUBMISSION_REQUESTED.value,
+                    "final_role_type": None,
                     "reviewed_by": mod_id,
                     "reviewed_by_username": mod_username,
                     "reviewed_at": now,

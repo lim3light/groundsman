@@ -10,7 +10,12 @@ from discord import app_commands
 from discord.ext import commands
 
 from owner_control import is_owner
+from utils.features import AVATAR_BANNER_ANALYSIS
 from utils.logger import get_logger
+
+_BETA_FEATURES = {
+    "avatar_banner_analysis": AVATAR_BANNER_ANALYSIS,
+}
 
 if TYPE_CHECKING:
     from bot.bot import VerificationBot
@@ -148,6 +153,40 @@ class DebugCog(commands.Cog, name="Debug"):
             file=discord.File(io.BytesIO(data), filename="bot.log"),
             ephemeral=True,
         )
+
+
+    @debug_group.command(name="beta", description="Toggle an experimental/unproven feature for this server")
+    @is_owner()
+    @app_commands.describe(feature="Which beta feature to toggle", enabled="True to enable, False to disable")
+    @app_commands.choices(
+        feature=[app_commands.Choice(name=name, value=name) for name in _BETA_FEATURES]
+    )
+    async def beta(
+        self,
+        interaction: discord.Interaction,
+        feature: app_commands.Choice[str],
+        enabled: bool,
+    ) -> None:
+        await interaction.response.defer(ephemeral=True, thinking=True)
+
+        guild_id = str(interaction.guild.id)
+        config = await self.bot.guild_config_repo.get(guild_id)
+        key = _BETA_FEATURES[feature.value]
+        currently_on = key in config.beta_features
+
+        if enabled and not currently_on:
+            config.beta_features.append(key)
+        elif not enabled and currently_on:
+            config.beta_features.remove(key)
+
+        await self.bot.guild_config_repo.upsert(config)
+
+        status = "**ENABLED**" if enabled else "**DISABLED**"
+        await interaction.followup.send(
+            f"Beta feature `{feature.value}` is now {status} for this server.",
+            ephemeral=True,
+        )
+        log.info("Beta feature '%s' set to %s for guild=%s", key, enabled, guild_id)
 
 
 async def setup(bot: VerificationBot) -> None:

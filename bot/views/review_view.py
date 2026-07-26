@@ -148,9 +148,13 @@ class AIConfirmView(discord.ui.View):
             config=self._config,
         )
 
-        label = "accepted" if status == VerificationStatus.ACCEPTED else "rejected"
+        if status == VerificationStatus.ACCEPTED:
+            role_label = "Madridista" if assigned_role_type == VerificationType.FAN else "Visitor"
+            label = f"ACCEPTED as {role_label}"
+        else:
+            label = "REJECTED"
         await interaction.followup.send(
-            f"**Decision recorded:** {label.upper()}  — processed by {mod.mention}",
+            f"**Decision recorded:** {label}  — processed by {mod.mention}",
         )
 
 
@@ -302,16 +306,15 @@ class ReviewView(discord.ui.View):
     ) -> None:
         await interaction.response.defer(thinking=True)
 
+        image_urls = [u for u in [self._verification.avatar_url, self._verification.banner_url] if u]
         try:
-            # analysis = await self._openrouter.analyze_verification(
-            #     verification_type=self._verification.verification_type,
-            #     answers=self._verification.answers,
-            # )
             analysis = await self._openrouter.analyze_verification(
                 verification_type=self._verification.verification_type,
                 answers=self._verification.answers,
                 guild_id=self._verification.guild_id,
                 guild_keys=self._config.openrouter_keys,
+                image_urls=image_urls or None,
+                clan_tag=self._verification.clan_tag,
             )
 
         except RuntimeError as exc:
@@ -405,9 +408,13 @@ class ReviewView(discord.ui.View):
             config=self._config,
         )
 
-        label = "ACCEPTED" if status == VerificationStatus.ACCEPTED else "REJECTED"
+        if status == VerificationStatus.ACCEPTED:
+            role_label = "Madridista" if assigned_role_type == VerificationType.FAN else "Visitor"
+            label = f"ACCEPTED as {role_label}"
+        else:
+            label = "REJECTED"
         await interaction.followup.send(
-            f"**Decision recorded:** {label.upper()} — processed by {mod.mention}",
+            f"**Decision recorded:** {label} — processed by {mod.mention}",
         )
         log.info(
             "Manual review decision: thread=%s status=%s by=%s",

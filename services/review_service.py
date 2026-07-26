@@ -78,6 +78,10 @@ def _submission_embed(verification: Verification, previous_verification: Optiona
         value=verification.verification_type.value.capitalize(),
         inline=True,
     )
+    if verification.clan_tag:
+        embed.add_field(name="Server Tag", value=f"`{verification.clan_tag}`", inline=True)
+    if verification.banner_url:
+        embed.set_image(url=verification.banner_url)
 
     
 
@@ -358,6 +362,19 @@ def _flag_log_embed(user: discord.Member, filter_result: FilterResult) -> discor
     return embed
 
 
+def _bypass_notice_embed(member: discord.Member) -> discord.Embed:
+    embed = discord.Embed(
+        title="Verification — Under Review",
+        description=(
+            f"{member.mention} your verification was reviewed by the mod team "
+            "and is now under review — thank you for your patience!"
+        ),
+        colour=discord.Colour.blurple(),
+        timestamp=datetime.utcnow(),
+    )
+    return embed
+
+
 
 
 
@@ -397,6 +414,14 @@ class ReviewService:
 
         thread_name = f"{verification.username[:40]}-{verification.user_id[-4:]}"
         member = guild.get_member(int(verification.user_id))
+        if member is None:
+            try:
+                member = await guild.fetch_member(int(verification.user_id))
+            except discord.NotFound:
+                log.warning(
+                    "Member not found for review thread: user=%s guild=%s",
+                    verification.user_id, guild.id,
+                )
 
         # ── Fast-track: returning user with a resolved previous record ────────
         if (
@@ -579,7 +604,8 @@ class ReviewService:
             return None
 
         embed = _submission_embed(verification, previous_verification, member)
-        await thread.send(content=member.mention, embed=embed, view=review_view)
+        mention = member.mention if member else f"<@{verification.user_id}>"
+        await thread.send(content=mention, embed=embed, view=review_view)
         await thread.send("@here")
         if not config.mod_ping_failures_only:
             ping = _mod_ping(config)
@@ -631,12 +657,15 @@ class ReviewService:
         Runs LLM analysis and finalizes if confidence meets the threshold.
         Falls back silently on any failure — mods can still act manually.
         """
+        image_urls = [u for u in [verification.avatar_url, verification.banner_url] if u]
         try:
             analysis = await openrouter_client.analyze_verification(
                 verification_type=verification.verification_type,
                 answers=verification.answers,
                 guild_id=verification.guild_id,
                 guild_keys=config.openrouter_keys,
+                image_urls=image_urls or None,
+                clan_tag=verification.clan_tag,
             )
         except RuntimeError as exc:
             log.warning("Auto-mode LLM call failed, falling back to manual: %s", exc)
@@ -725,17 +754,32 @@ class ReviewService:
         user: discord.Member,
         filter_result: FilterResult,
         config: GuildConfig,
+        view: Optional[discord.ui.View] = None,
     ) -> None:
         if not config.log_channel_id:
             return
         channel = guild.get_channel(int(config.log_channel_id))
         if not isinstance(channel, discord.TextChannel):
             return
-        await channel.send(content="@here", embed=_flag_log_embed(user, filter_result))
-        
+        await channel.send(content="@here", embed=_flag_log_embed(user, filter_result), view=view)
+
         ping = _mod_ping(config)
         if ping:
             await channel.send(ping)
+
+    async def post_bypass_notice(
+        self,
+        guild: discord.Guild,
+        member: discord.Member,
+        config: GuildConfig,
+    ) -> None:
+        if not config.public_log_channel_id:
+            return
+        channel = guild.get_channel(int(config.public_log_channel_id))
+        if not isinstance(channel, discord.TextChannel):
+            return
+        await channel.send(embed=_bypass_notice_embed(member))
+        log.info("Bypass notice sent: user=%s guild=%s", member.id, guild.id)
 
 
     
@@ -808,7 +852,7 @@ class ReviewService:
             description=(
                 "Mods have reviewed your application and need some changes before it can be approved.\n\n"
                 f"**What to address:**\n{reason}\n\n"
-                + ("Click the button below to resubmit." if resubmit_view else "Please click the verify button again when you're ready to resubmit.")
+                + ("Click the button below to resubmit. If the button doesn't work, please go to verification channel again." if resubmit_view else "Please click the verify button again when you're ready to resubmit.")
             ),
             colour=discord.Colour.yellow(),
             timestamp=datetime.utcnow(),

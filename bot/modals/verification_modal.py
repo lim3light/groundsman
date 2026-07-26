@@ -9,6 +9,8 @@ from db.models import GuildConfig, QuestionAnswer, VerificationType
 
 from services import review_service
 from utils.logger import get_logger
+from utils.features import AVATAR_BANNER_ANALYSIS, is_beta_enabled
+from utils.profile import fetch_user_profile
 
 if TYPE_CHECKING:
     from services.verification_service import VerificationService
@@ -93,6 +95,9 @@ class VerificationModal(Modal):
 
         raw_answers = [inp.value for inp in self._inputs]
 
+        profile = None
+        if is_beta_enabled(self._config, AVATAR_BANNER_ANALYSIS):
+            profile = await fetch_user_profile(user, interaction.client)
 
         ### adding previous verification to store older records
         ### added filter result
@@ -104,6 +109,7 @@ class VerificationModal(Modal):
             config=self._config,
             pre_answers=self._pre_answers, #####
             modal_questions=self._questions, #####
+            profile=profile,
         )
 
         # if not success:
@@ -117,12 +123,26 @@ class VerificationModal(Modal):
         if not success:
 
             if filter_result is not None:
+                from bot.views.flag_log_view import FlagBypassView
+
+                bypass_view = FlagBypassView(
+                    member_id=user.id,
+                    verification_type=self._verification_type,
+                    raw_answers=raw_answers,
+                    pre_answers=self._pre_answers,
+                    modal_questions=self._questions,
+                    config=self._config,
+                    verification_service=self._verification_service,
+                    review_service=self._review_service,
+                    review_view_factory=self._review_view_factory,
+                )
                 asyncio.create_task(
                     self._review_service.post_flag_log(
                         guild=guild,
                         user=user,
                         filter_result=filter_result,
                         config=self._config,
+                        view=bypass_view,
                     )
                 )
             await interaction.followup.send(

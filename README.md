@@ -9,6 +9,8 @@ See [CHANGELOG.md](CHANGELOG.md) for a full history of changes.
 - **Two verification paths:** Visitor (general access) and Madridista (fan with full access)
 - **Fan pre-check flow:** Asks if user supports another club; routes to a combined single-modal form to stay within Discord's API constraints
 - **Content filter:** Blocks slurs, links, and leetspeak evasion before submission; flags username and display name too
+- **Filter false-positive bypass:** Mods can push a flagged submission through from the flag-log embed ("Allow & Submit") without the user needing to resubmit
+- **AI image analysis:** LLM review can also see the user's avatar/banner and Discord server tag, flagging rival club imagery (hard-reject for Barcelona/Atletico on the fan path)
 - **Word count validation:** Per-answer min/max configurable per guild
 - **Minimum account age gate:** Blocks new accounts from applying
 - **Fast-track for returning users:** Auto-assigns previous role without mod queue
@@ -77,6 +79,7 @@ volumes:
 | `MONGO_DB_NAME` | | `verificationbot` | |
 | `OPENROUTER_API_KEY` | ✅ | — | Fallback key; guild keys override per-request |
 | `OPENROUTER_MODEL` | | `meta-llama/llama-3.1-8b-instruct:free` | Any OpenRouter model string |
+| `OPENROUTER_VISION_MODEL` | | `qwen/qwen-2-vl-7b-instruct:free` | Used instead of `OPENROUTER_MODEL` when analyzing avatar/banner images |
 | `OPENROUTER_TIMEOUT` | | `30` | Seconds |
 | `GUILD_ID` | | — | Set for instant guild-scoped slash command sync during dev |
 | `OWNER_ID` | | — | Discord user ID for owner-only commands |
@@ -214,7 +217,11 @@ The thread has two controls:
 - Accept as Madridista
 - Reject
 
-**AI Analyze button:** Runs LLM analysis and posts the result with Confirm/Override buttons.
+**AI Analyze button:** Runs LLM analysis and posts the result with Confirm/Override buttons. Also sends the user's avatar/banner (if any) and Discord server tag to the LLM for image-based checks.
+
+### Content Filter Flags
+
+When a submission is blocked by the content filter, the flag-log embed includes an **Allow & Submit** button. Use it for false positives (e.g. a flagged substring inside an unrelated username) to submit on the user's behalf without them resubmitting — the filter is skipped for that one submission.
 
 ### `/review` Commands
 
@@ -302,7 +309,8 @@ groundsman/
 │   ├── views/
 │   │   ├── verification_view.py   persistent Visitor/Fan buttons
 │   │   ├── fan_pre_check_view.py  FanPreCheckView + DualTeamModal
-│   │   └── review_view.py         ReviewView + AIConfirmView
+│   │   ├── review_view.py         ReviewView + AIConfirmView
+│   │   └── flag_log_view.py       FlagBypassView (false-positive filter bypass)
 │   └── modals/
 │       └── verification_modal.py
 ├── services/
@@ -318,7 +326,8 @@ groundsman/
 ├── utils/
 │   ├── filter.py
 │   ├── validators.py
-│   └── logger.py
+│   ├── logger.py
+│   └── profile.py                 avatar/banner/clan-tag fetch
 ├── owner_control.py
 ├── ARCHITECTURE.md
 ├── CHANGELOG.md

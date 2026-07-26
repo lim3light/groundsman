@@ -70,6 +70,9 @@ class Verification(BaseModel):
     final_role_type: Optional[VerificationType] = None ### record ### comma at end make a tuple
     answers: List[QuestionAnswer]
     status: VerificationStatus = VerificationStatus.PENDING
+    avatar_url: Optional[str] = None
+    banner_url: Optional[str] = None
+    clan_tag: Optional[str] = None
     resubmission_reason: Optional[str] = None
     thread_id: Optional[str] = None
     reviewed_by: Optional[str] = None
@@ -104,5 +107,6 @@ class GuildConfig(BaseModel):
     verification_message_id: Optional[str] = None
     word_min: int = 5
     word_max: int = 60
+    beta_features: List[str] = Field(default_factory=list) ### unproven/experimental features, toggled via /debug beta
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)

@@ -19,6 +19,7 @@ from db.verification_repo import VerificationRepository
 from utils.validators import validate_answers
 from utils.logger import get_logger
 from utils.filter import FilterResult, check_answers
+from utils.profile import UserProfile
 log = get_logger(__name__)
 
 
@@ -36,6 +37,8 @@ class VerificationService:
         config: GuildConfig,
         pre_answers: Optional[List[QuestionAnswer]] = None,
         modal_questions: Optional[List[str]] = None,
+        profile: Optional[UserProfile] = None,
+        bypass_filter: bool = False,
         ) -> Tuple[bool, str, Optional[Verification], Optional[Verification],  Optional[FilterResult]]: ### adding additional for fetching previous record if they exist
 
                                                                                                         #### adding filter
@@ -64,17 +67,19 @@ class VerificationService:
         ### Adding username and display name to filter check as well
         identity_inputs = [user.name, user.display_name]
 
+        # A mod can push a false-positive submission through from the flag
+        # log — skip the filter entirely rather than re-running it, since
+        # the raw answers were already reviewed by a human at that point.
+        if not bypass_filter:
+            # filter_result = check_answers(raw_answers) and id inputs
+            filter_result = check_answers(raw_answers, identity_inputs)
 
-        # filter_result = check_answers(raw_answers) and id inputs
-        filter_result = check_answers(raw_answers, identity_inputs)
-
-
-        if filter_result.flagged:
-            log.warning(
-                "Content filter triggered: user=%s guild=%s terms=%s",
-                user_id, guild_id, filter_result.matched_terms,
-            )
-            return False, "Your answers were flagged by our content filter and could not be submitted.", None, None, filter_result
+            if filter_result.flagged:
+                log.warning(
+                    "Content filter triggered: user=%s guild=%s terms=%s",
+                    user_id, guild_id, filter_result.matched_terms,
+                )
+                return False, "Your answers were flagged by our content filter and could not be submitted.", None, None, filter_result
 
 
         ## check previous verificatoin 
@@ -123,6 +128,9 @@ class VerificationService:
             username=str(user),
             verification_type=verification_type,
             answers=all_qa,
+            avatar_url=profile.avatar_url if profile else None,
+            banner_url=profile.banner_url if profile else None,
+            clan_tag=profile.clan_tag if profile else None,
         )
         await self._repo.create(verification)
 

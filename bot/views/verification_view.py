@@ -214,6 +214,22 @@ class VerificationView(discord.ui.View):
         return False
 
 
+    async def on_error(
+        self,
+        interaction: discord.Interaction,
+        error: Exception,
+        item: discord.ui.Item,
+    ) -> None:
+        log.error(
+            "VerificationView error for user=%s item=%s: %s",
+            interaction.user.id, item, error, exc_info=True,
+        )
+        msg = "Something went wrong. Please try again."
+        if interaction.response.is_done():
+            await interaction.followup.send(msg, ephemeral=True)
+        else:
+            await interaction.response.send_message(msg, ephemeral=True)
+
     #### adding older option as well
     def _make_review_view(self, verification, config) -> discord.ui.View:
         from bot.views.review_view import ReviewView

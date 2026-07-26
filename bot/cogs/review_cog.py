@@ -100,6 +100,27 @@ def _verification_embed(v: Verification, idx: int, total: int) -> discord.Embed:
     return embed
 
 
+def _pending_embed(
+    records: List[Verification], idx: int, total_pages: int, total_count: int
+) -> discord.Embed:
+    embed = discord.Embed(
+        title=f"Pending Verifications ({total_count})",
+        colour=discord.Colour.gold(),
+    )
+    for v in records:
+        thread_ref = f"<#{v.thread_id}>" if v.thread_id else "no thread"
+        embed.add_field(
+            name=f"{v.verification_type.value.capitalize()} — {v.username}",
+            value=(
+                f"<@{v.user_id}> · {thread_ref}\n"
+                f"Submitted <t:{int(v.created_at.timestamp())}:R>"
+            ),
+            inline=False,
+        )
+    embed.set_footer(text=f"Page {idx}/{total_pages}")
+    return embed
+
+
 ####################################################################################################3
 
 
@@ -309,6 +330,39 @@ class ReviewCog(commands.Cog, name="Review"):
             user_id, target_guild, len(records), interaction.user,
         )
 
+
+
+    @review_group.command(
+        name="pending",
+        description="List all pending verification threads in this server",
+    )
+    async def pending(self, interaction: discord.Interaction) -> None:
+        await interaction.response.defer(thinking=True)
+
+        records = await self.bot.verification_repo.get_pending_by_guild(
+            str(interaction.guild_id)
+        )
+        if not records:
+            await interaction.followup.send("No pending verifications.")
+            return
+
+        page_size = 10
+        chunks = [records[i:i + page_size] for i in range(0, len(records), page_size)]
+        pages = [
+            _pending_embed(chunk, idx, len(chunks), len(records))
+            for idx, chunk in enumerate(chunks, start=1)
+        ]
+
+        if len(pages) == 1:
+            await interaction.followup.send(embed=pages[0])
+        else:
+            view = ConfigPagesView(pages=pages, author_id=interaction.user.id)
+            await interaction.followup.send(embed=pages[0], view=view)
+
+        log.info(
+            "review pending: guild=%s count=%d by=%s",
+            interaction.guild_id, len(records), interaction.user,
+        )
 
 
     ##### Adding resubmit slahs comand here

@@ -18,6 +18,8 @@ from discord.ui import Modal, TextInput
 
 from db.models import GuildConfig, QuestionAnswer, VerificationType
 from utils.logger import get_logger
+from utils.features import AVATAR_BANNER_ANALYSIS, is_beta_enabled
+from utils.profile import fetch_user_profile
 import asyncio
 
 if TYPE_CHECKING:
@@ -134,6 +136,10 @@ class DualTeamModal(Modal):
         raw_answers.append(self._loyalty_input.value)
         modal_questions = self._base_questions + [self.LOYALTY_QUESTION]
 
+        profile = None
+        if is_beta_enabled(self._config, AVATAR_BANNER_ANALYSIS):
+            profile = await fetch_user_profile(user, interaction.client)
+
         success, error_msg, verification, previous_verification, filter_result = (
             await self._verification_service.submit(
                 guild=guild,
@@ -143,17 +149,32 @@ class DualTeamModal(Modal):
                 config=self._config,
                 pre_answers=[team_pre_answer],
                 modal_questions=modal_questions,
+                profile=profile,
             )
         )
 
         if not success:
             if filter_result is not None:
+                from bot.views.flag_log_view import FlagBypassView
+
+                bypass_view = FlagBypassView(
+                    member_id=user.id,
+                    verification_type=VerificationType.FAN,
+                    raw_answers=raw_answers,
+                    pre_answers=[team_pre_answer],
+                    modal_questions=modal_questions,
+                    config=self._config,
+                    verification_service=self._verification_service,
+                    review_service=self._review_service,
+                    review_view_factory=self._review_view_factory,
+                )
                 asyncio.create_task(
                     self._review_service.post_flag_log(
                         guild=guild,
                         user=user,
                         filter_result=filter_result,
                         config=self._config,
+                        view=bypass_view,
                     )
                 )
             await interaction.followup.send(
@@ -264,6 +285,22 @@ class FanPreCheckView(discord.ui.View):
         )
         await interaction.response.send_modal(modal)
         log.info("FanPreCheck: user=%s → standard VerificationModal", interaction.user.id)
+
+    async def on_error(
+        self,
+        interaction: discord.Interaction,
+        error: Exception,
+        item: discord.ui.Item,
+    ) -> None:
+        log.error(
+            "FanPreCheckView error for user=%s item=%s: %s",
+            interaction.user.id, item, error, exc_info=True,
+        )
+        msg = "Something went wrong. Please try again."
+        if interaction.response.is_done():
+            await interaction.followup.send(msg, ephemeral=True)
+        else:
+            await interaction.response.send_message(msg, ephemeral=True)
 
     async def on_timeout(self) -> None:
         for item in self.children:

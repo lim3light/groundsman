@@ -34,6 +34,7 @@ class Settings(BaseSettings):
         ),
     )
     OPENROUTER_MODEL: str = "meta-llama/llama-3.1-8b-instruct:free"
+    OPENROUTER_VISION_MODEL: str = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"
     OPENROUTER_BASE_URL: str = "https://openrouter.ai/api/v1"
     OPENROUTER_TIMEOUT: int = 60  # seconds
     OPENROUTER_MAX_ATTEMPTS: int = 3
