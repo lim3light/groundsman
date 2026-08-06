@@ -117,6 +117,7 @@ class ResubmitView(discord.ui.View):
                 verification_service=self._verification_service,
                 review_service=self._review_service,
                 review_view_factory=self._review_view_factory,
+                user_id=str(user.id),
             )
             await interaction.response.send_modal(modal)
         else:

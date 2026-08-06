@@ -5,6 +5,7 @@ Registered once in setup_hook() so button interactions survive restarts.
 custom_ids must remain stable strings.
 """
 from __future__ import annotations
+import asyncio
 from datetime import timedelta
 import math
 from typing import Optional
@@ -88,12 +89,15 @@ class VerificationView(discord.ui.View):
         guild_id = str(guild.id)
         user_id = str(user.id)
 
-        config = await self._guild_config_repo.get(guild_id)
+        config, existing = await asyncio.gather(
+            self._guild_config_repo.get(guild_id),
+            self._verification_repo.get_pending(user_id, guild_id),
+        )
+
         if not await self._check_account_age(interaction, user, config):
             return
 
         # Pending check before opening modal — saves a wasted interaction
-        existing = await self._verification_repo.get_pending(user_id, guild_id)
         if existing:
             await interaction.response.send_message(
                 "⏳ You already have a pending verification. "
@@ -122,6 +126,7 @@ class VerificationView(discord.ui.View):
             verification_service=self._verification_service,
             review_service=self._review_service,
             review_view_factory=self._make_review_view,
+            user_id=user_id,
         )
         await interaction.response.send_modal(modal)
         log.info(
@@ -145,11 +150,14 @@ class VerificationView(discord.ui.View):
         guild_id = str(guild.id)
         user_id = str(user.id)
 
-        config = await self._guild_config_repo.get(guild_id)
+        config, existing = await asyncio.gather(
+            self._guild_config_repo.get(guild_id),
+            self._verification_repo.get_pending(user_id, guild_id),
+        )
+
         if not await self._check_account_age(interaction, user, config):
             return
 
-        existing = await self._verification_repo.get_pending(user_id, guild_id)
         if existing:
             await interaction.response.send_message(
                 "⏳ You already have a pending verification. "

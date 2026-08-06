@@ -57,6 +57,7 @@ class VerificationModal(Modal):
                 [Verification, Optional[Verification], GuildConfig],
                 discord.ui.View,],
         pre_answers: Optional[List[QuestionAnswer]] = None, ####
+        user_id: Optional[str] = None,
     ) -> None:
         label = (
             "Visitor Verification"
@@ -72,6 +73,7 @@ class VerificationModal(Modal):
         self._review_service = review_service
         self._review_view_factory = review_view_factory
         self._pre_answers: List[QuestionAnswer] = pre_answers or [] ####
+        self._user_id = user_id
 
 
 
@@ -200,3 +202,12 @@ class VerificationModal(Modal):
             await interaction.followup.send(msg, ephemeral=True)
         else:
             await interaction.response.send_message(msg, ephemeral=True)
+
+    async def on_timeout(self) -> None:
+        # Discord's client-side interaction failure ("This interaction failed")
+        # for a late submit produces no traceback anywhere else — this is the
+        # only signal we get that a user hit it.
+        log.warning(
+            "VerificationModal timed out unsubmitted: user=%s type=%s",
+            self._user_id, self._verification_type.value,
+        )

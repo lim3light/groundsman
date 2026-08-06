@@ -75,6 +75,7 @@ class DualTeamModal(Modal):
         verification_service: VerificationService,
         review_service: ReviewService,
         review_view_factory: Callable,
+        user_id: Optional[str] = None,
     ) -> None:
         super().__init__(title="Madridista Verification", timeout=300)
 
@@ -82,6 +83,7 @@ class DualTeamModal(Modal):
         self._verification_service = verification_service
         self._review_service = review_service
         self._review_view_factory = review_view_factory
+        self._user_id = user_id
         # Trim to 3 so team name + loyalty Q fit within the 5-field cap
         self._base_questions = fan_questions[:_BASE_Q_LIMIT_YES]
 
@@ -222,6 +224,9 @@ class DualTeamModal(Modal):
         else:
             await interaction.response.send_message(msg, ephemeral=True)
 
+    async def on_timeout(self) -> None:
+        log.warning("DualTeamModal timed out unsubmitted: user=%s", self._user_id)
+
 
 class FanPreCheckView(discord.ui.View):
     """
@@ -259,6 +264,7 @@ class FanPreCheckView(discord.ui.View):
             verification_service=self._verification_service,
             review_service=self._review_service,
             review_view_factory=self._review_view_factory,
+            user_id=str(interaction.user.id),
         )
         await interaction.response.send_modal(modal)
         log.info("FanPreCheck: user=%s → DualTeamModal", interaction.user.id)
@@ -282,6 +288,7 @@ class FanPreCheckView(discord.ui.View):
             review_service=self._review_service,
             review_view_factory=self._review_view_factory,
             pre_answers=[],
+            user_id=str(interaction.user.id),
         )
         await interaction.response.send_modal(modal)
         log.info("FanPreCheck: user=%s → standard VerificationModal", interaction.user.id)
