@@ -77,7 +77,7 @@ class DualTeamModal(Modal):
         review_view_factory: Callable,
         user_id: Optional[str] = None,
     ) -> None:
-        super().__init__(title="Madridista Verification", timeout=300)
+        super().__init__(title="Madridista Verification", timeout=600)
 
         self._config = config
         self._verification_service = verification_service
@@ -242,7 +242,7 @@ class FanPreCheckView(discord.ui.View):
         review_service: ReviewService,
         review_view_factory: Callable,
     ) -> None:
-        super().__init__(timeout=180)
+        super().__init__(timeout=600)
         self._fan_questions = fan_questions
         self._config = config
         self._verification_service = verification_service

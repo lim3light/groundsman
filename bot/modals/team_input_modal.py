@@ -57,7 +57,7 @@ class TeamInputModal(Modal):
         review_service: ReviewService,
         review_view_factory: Callable,
     ) -> None:
-        super().__init__(title="One more thing...", timeout=180)
+        super().__init__(title="One more thing...", timeout=600)
         self._fan_questions = fan_questions
         self._config = config
         self._verification_service = verification_service

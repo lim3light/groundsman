@@ -64,7 +64,7 @@ class VerificationModal(Modal):
             if verification_type == VerificationType.VISITOR
             else "Madridista Verification"
         )
-        super().__init__(title=label, timeout=300)
+        super().__init__(title=label, timeout=600)
 
         self._verification_type = verification_type
         self._questions = questions

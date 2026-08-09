@@ -181,7 +181,7 @@ class ResubmitReasonModal(discord.ui.Modal, title="Request Resubmission"):
         verification_repo: VerificationRepository,
         openrouter_client: OpenRouterClient,
     ) -> None:
-        super().__init__(timeout=180)
+        super().__init__(timeout=600)
         self._verification = verification
         self._review_service = review_service
         self._config = config
