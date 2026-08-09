@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Optional, List, Tuple
+import asyncio
+from typing import TYPE_CHECKING, Dict, Optional, List, Tuple
 
 from bot.bot import VerificationBot
 
@@ -135,8 +136,12 @@ class ReviewCog(commands.Cog, name="Review"):
     # 
 
 
-    def __init__(self, bot:VerificationBot) -> None: 
+    def __init__(self, bot:VerificationBot) -> None:
         self.bot = bot
+        # keyed by guild_id — also doubles as the strong reference asyncio.create_task
+        # needs so the task can't be silently GC'd mid-run, and as the re-entrancy guard
+        self._bulk_review_tasks: Dict[int, asyncio.Task] = {}
+        self._slow_mode_tasks: Dict[int, asyncio.Task] = {}
 
     # print("AFTER INTIT")
 
@@ -362,6 +367,106 @@ class ReviewCog(commands.Cog, name="Review"):
         log.info(
             "review pending: guild=%s count=%d by=%s",
             interaction.guild_id, len(records), interaction.user,
+        )
+
+
+    @review_group.command(
+        name="review_all",
+        description="Run AI auto-moderation against every currently-pending verification in this server",
+    )
+    async def review_all(self, interaction: discord.Interaction) -> None:
+        await interaction.response.defer(thinking=True)
+
+        guild_id = interaction.guild_id
+        existing = self._bulk_review_tasks.get(guild_id)
+        if existing is not None and not existing.done():
+            await interaction.followup.send(
+                "A bulk review is already running for this server — wait for it to finish."
+            )
+            return
+
+        config = await self.bot.guild_config_repo.get(str(guild_id))
+        records = await self.bot.verification_repo.get_pending_by_guild(str(guild_id))
+        if not records:
+            await interaction.followup.send("No pending verifications.")
+            return
+
+        guild = interaction.guild
+        mod = interaction.user
+
+        async def _run() -> None:
+            try:
+                await self.bot.review_service.review_all_pending(guild, config)
+            except Exception:
+                log.exception("review_all: background run failed for guild=%s", guild_id)
+            finally:
+                self._bulk_review_tasks.pop(guild_id, None)
+
+        self._bulk_review_tasks[guild_id] = asyncio.create_task(_run())
+
+        await interaction.followup.send(
+            f"Started bulk review of **{len(records)}** pending verification(s) — "
+            f"a summary with counts will be posted to the log channel when it's done."
+        )
+        log.info(
+            "review review_all: started background run guild=%s by=%s count=%d",
+            guild_id, mod, len(records),
+        )
+
+
+    @review_group.command(
+        name="slow_mode",
+        description="Temporarily disable AI auto-moderation, then auto-review the backlog once it ends",
+    )
+    @app_commands.describe(minutes="How long to disable auto-moderation for (1-1440 minutes)")
+    async def slow_mode(
+        self, interaction: discord.Interaction, minutes: app_commands.Range[int, 1, 1440]
+    ) -> None:
+        await interaction.response.defer(thinking=True)
+
+        guild_id = interaction.guild_id
+        existing = self._slow_mode_tasks.get(guild_id)
+        if existing is not None and not existing.done():
+            await interaction.followup.send("Slow mode is already active for this server.")
+            return
+
+        config = await self.bot.guild_config_repo.get(str(guild_id))
+        if not config.auto_mode:
+            await interaction.followup.send(
+                "Auto-moderation is already disabled for this server — nothing to slow down."
+            )
+            return
+
+        config.auto_mode = False
+        await self.bot.guild_config_repo.upsert(config)
+
+        guild = interaction.guild
+        mod = interaction.user
+
+        async def _run() -> None:
+            try:
+                await asyncio.sleep(minutes * 60)
+                # Re-fetch rather than reuse the captured config — a mod may have
+                # changed other fields (threshold, roles, etc.) during the window.
+                fresh_config = await self.bot.guild_config_repo.get(str(guild_id))
+                fresh_config.auto_mode = True
+                await self.bot.guild_config_repo.upsert(fresh_config)
+                await self.bot.review_service.review_all_pending(guild, fresh_config)
+            except Exception:
+                log.exception("slow_mode: background run failed for guild=%s", guild_id)
+            finally:
+                self._slow_mode_tasks.pop(guild_id, None)
+
+        self._slow_mode_tasks[guild_id] = asyncio.create_task(_run())
+
+        await interaction.followup.send(
+            f"**Slow mode enabled** for **{minutes} minute(s)** — AI auto-moderation is now "
+            f"disabled. New and existing pending verifications will just wait for manual review "
+            f"until it ends, then auto-moderation resumes and the backlog is reviewed automatically "
+            f"(summary posted to the log channel)."
+        )
+        log.info(
+            "review slow_mode: guild=%s by=%s minutes=%d", guild_id, mod, minutes,
         )
 
 

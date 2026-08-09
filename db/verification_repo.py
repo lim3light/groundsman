@@ -123,7 +123,7 @@ class VerificationRepository:
         self, thread_id: str, analysis: LLMAnalysis
     ) -> None:
         await self._col.update_one(
-            {"thread_id": thread_id},
+            {"thread_id": thread_id, "status": VerificationStatus.PENDING.value},
             {
                 "$set": {
                     "llm_analysis": analysis.model_dump(),
@@ -147,7 +147,7 @@ class VerificationRepository:
         """
         now = datetime.utcnow()
         result = await self._col.find_one_and_update(
-            {"thread_id": thread_id},
+            {"thread_id": thread_id, "status": VerificationStatus.PENDING.value},
             {
                 "$set": {
                     "status": status.value,

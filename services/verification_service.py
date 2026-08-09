@@ -64,6 +64,25 @@ class VerificationService:
                 None, ## last return
             )
         
+        # 2. Select the correct question set
+        questions = (
+            config.visitor_questions
+            if verification_type == VerificationType.VISITOR
+            else config.fan_questions
+        )
+
+        # 3. Word-count validation (checked before the content filter so
+        # short-answer false alarms don't reach the mod flag log)
+        result = validate_answers(
+            answers=raw_answers,
+            questions=questions,
+            word_min=config.word_min,
+            word_max=config.word_max,
+        )
+        if not result.valid:
+            error_text = "\n".join(f"• {e}" for e in result.errors)
+            return False, error_text, None, None, None ###
+
         ### Adding username and display name to filter check as well
         identity_inputs = [user.name, user.display_name]
 
@@ -82,31 +101,12 @@ class VerificationService:
                 return False, "Your answers were flagged by our content filter and could not be submitted.", None, None, filter_result
 
 
-        ## check previous verificatoin 
+        ## check previous verificatoin
 
         previous_verification = await self._repo.get_latest_verification(user_id, guild_id)
-        
-        if previous_verification: 
+
+        if previous_verification:
             log.info(f"Old record found: Previous verification document found for {user_id}")
-
-
-        # 2. Select the correct question set
-        questions = (
-            config.visitor_questions
-            if verification_type == VerificationType.VISITOR
-            else config.fan_questions
-        )
-
-        # 3. Word-count validation
-        result = validate_answers(
-            answers=raw_answers,
-            questions=questions,
-            word_min=config.word_min,
-            word_max=config.word_max,
-        )
-        if not result.valid:
-            error_text = "\n".join(f"• {e}" for e in result.errors)
-            return False, error_text, None, None, None ### 
 
 
         # 4. Build QuestionAnswer objects

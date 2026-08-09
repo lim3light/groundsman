@@ -12,7 +12,7 @@ Responsibilities:
 
 import asyncio
 from datetime import datetime
-from typing import Optional
+from typing import List, Optional
 
 import discord
 
@@ -359,6 +359,34 @@ def _flag_log_embed(user: discord.Member, filter_result: FilterResult) -> discor
         display = answer if len(answer) <= 900 else answer[:900] + "…"
         embed.add_field(name=f"Flagged Answer #{i}", value=display, inline=False)
     embed.set_footer(text="User was shown a generic rejection message — no detail exposed.")
+    return embed
+
+
+def _bulk_review_summary_embed(
+    guild: discord.Guild,
+    counts: dict[str, int],
+    failed: List[str],
+    skipped: List[str],
+) -> discord.Embed:
+    embed = discord.Embed(
+        title="🤖 Bulk Review Complete",
+        description=f"Ran auto-moderation against all pending verifications in **{guild.name}**.",
+        colour=discord.Colour.blurple(),
+        timestamp=datetime.utcnow(),
+    )
+    embed.add_field(name="Processed", value=str(counts["processed"]), inline=True)
+    embed.add_field(name="Deferred to manual", value=str(counts["deferred"]), inline=True)
+    embed.add_field(name="Failed", value=str(counts["failed"]), inline=True)
+    embed.add_field(name="Skipped", value=str(counts["skipped"]), inline=True)
+    if failed:
+        embed.add_field(
+            name="⚠️ Failed user IDs", value=", ".join(f"`{u}`" for u in failed[:20]), inline=False
+        )
+    if skipped:
+        embed.add_field(
+            name="Skipped user IDs", value=", ".join(f"`{u}`" for u in skipped[:20]), inline=False
+        )
+    embed.set_footer(text="Posted independently of the command reply, in case the interaction expired.")
     return embed
 
 
@@ -747,7 +775,87 @@ class ReviewService:
             f"(confidence: {analysis.confidence * 100:.0f}%)\n"
             f"*Reasoning: {analysis.reasoning[:300]}*"
         )
- 
+
+
+    ##### Bulk review ---- runs the auto-moderation engine against every PENDING record
+
+    async def review_all_pending(
+        self, guild: discord.Guild, config: GuildConfig
+    ) -> dict[str, int]:
+        """
+        Run _try_auto_finalize against every currently-PENDING verification in
+        the guild, regardless of config.auto_mode (only create_review_thread's
+        caller gates on that flag — this method doesn't).
+        """
+        records = await self._verifications.get_pending_by_guild(str(guild.id))
+
+        counts = {"processed": 0, "deferred": 0, "failed": 0, "skipped": 0}
+        failed_users: List[str] = []
+        skipped_users: List[str] = []
+
+        for verification in records:
+            try:
+                if not verification.thread_id:
+                    log.warning(
+                        "review_all_pending: no thread_id, skipping. user=%s guild=%s",
+                        verification.user_id, guild.id,
+                    )
+                    counts["skipped"] += 1
+                    skipped_users.append(verification.user_id)
+                    continue
+
+                try:
+                    thread = await guild.fetch_channel(int(verification.thread_id))
+                except discord.HTTPException as exc:
+                    log.warning(
+                        "review_all_pending: could not fetch thread %s: %s",
+                        verification.thread_id, exc,
+                    )
+                    counts["skipped"] += 1
+                    skipped_users.append(verification.user_id)
+                    continue
+
+                if not isinstance(thread, discord.Thread):
+                    log.warning(
+                        "review_all_pending: channel %s is not a thread, skipping.",
+                        verification.thread_id,
+                    )
+                    counts["skipped"] += 1
+                    skipped_users.append(verification.user_id)
+                    continue
+
+                await self._try_auto_finalize(
+                    guild, thread, verification, config, self._openrouter
+                )
+
+                updated = await self._verifications.get_by_thread(str(thread.id))
+                if updated is not None and updated.status == VerificationStatus.PENDING:
+                    counts["deferred"] += 1
+                else:
+                    counts["processed"] += 1
+
+            except Exception as exc:
+                log.error(
+                    "review_all_pending: failed on user=%s thread=%s: %s",
+                    verification.user_id, verification.thread_id, exc,
+                )
+                counts["failed"] += 1
+                failed_users.append(verification.user_id)
+
+        log.info(
+            "review_all_pending complete: guild=%s counts=%s", guild.id, counts,
+        )
+
+        # Posted independently of the command's interaction followup — bulk runs can
+        # take a while, and a slow/large batch risks the 15-minute webhook token expiry.
+        if config.log_channel_id:
+            channel = guild.get_channel(int(config.log_channel_id))
+            if isinstance(channel, discord.TextChannel):
+                await channel.send(
+                    embed=_bulk_review_summary_embed(guild, counts, failed_users, skipped_users)
+                )
+
+        return counts
 
     ### FLAG
     async def post_flag_log(
