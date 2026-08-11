@@ -62,6 +62,11 @@ class FlagBypassView(discord.ui.View):
 
         member = guild.get_member(self._member_id)
         if member is None:
+            try:
+                member = await guild.fetch_member(self._member_id)
+            except discord.NotFound:
+                member = None
+        if member is None:
             await interaction.followup.send(
                 "That user is no longer in the server — cannot submit on their behalf.",
                 ephemeral=True,

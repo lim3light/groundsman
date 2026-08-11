@@ -918,6 +918,11 @@ class ReviewService:
             )
             return False
         member: Optional[discord.Member] = guild.get_member(int(verification.user_id))
+        if member is None:
+            try:
+                member = await guild.fetch_member(int(verification.user_id))
+            except discord.NotFound:
+                member = None
         # Rejected threads are archived+locked — unlock so the bot can post,
         # then re-archive at the end regardless of starting state.
         if thread.archived or thread.locked:

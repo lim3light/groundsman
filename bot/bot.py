@@ -27,8 +27,6 @@ COGS = [
 ]
 
 INTENTS = discord.Intents.default()
-INTENTS.members = True
-INTENTS.message_content = True
 
 
 class VerificationBot(commands.Bot):
