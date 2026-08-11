@@ -31,6 +31,7 @@ def make_bot(guild_config: GuildConfig, pending_records=None):
     bot.guild_config_repo.upsert = AsyncMock()
     bot.verification_repo = MagicMock()
     bot.verification_repo.get_pending_by_guild = AsyncMock(return_value=pending_records or [])
+    bot.verification_repo.get_by_thread = AsyncMock(return_value=None)
     bot.review_service = MagicMock()
     bot.review_service.review_all_pending = AsyncMock(return_value={
         "processed": 0, "deferred": 0, "failed": 0, "skipped": 0
@@ -190,3 +191,130 @@ async def test_slow_mode_reenables_auto_mode_and_sweeps_backlog_after_window(gui
     assert final_config.auto_mode is True
     bot.review_service.review_all_pending.assert_awaited_once_with(interaction.guild, final_config)
     assert interaction.guild_id not in cog._slow_mode_tasks
+
+
+# ── on_message (auto-reclose resolved threads) ────────────────────────────────
+
+def make_thread(thread_id: int) -> discord.Thread:
+    thread = MagicMock(spec=discord.Thread)
+    thread.id = thread_id
+    thread.edit = AsyncMock()
+    return thread
+
+
+def make_message(channel, author_is_bot: bool = False):
+    message = MagicMock(spec=discord.Message)
+    message.channel = channel
+    message.author = MagicMock(spec=discord.Member)
+    message.author.bot = author_is_bot
+    return message
+
+
+async def test_on_message_schedules_reclose_for_resolved_thread(guild_config, monkeypatch):
+    from db.models import QuestionAnswer, VerificationStatus, VerificationType
+
+    bot = make_bot(guild_config)
+    resolved = Verification(
+        user_id="42", guild_id="1000", username="user#0001",
+        verification_type=VerificationType.FAN,
+        answers=[QuestionAnswer(question="Q1", answer="a b c d e", word_count=5)],
+        status=VerificationStatus.ACCEPTED, thread_id="555",
+    )
+    bot.verification_repo.get_by_thread = AsyncMock(return_value=resolved)
+    cog = ReviewCog(bot)
+
+    async def fake_sleep(seconds):
+        return None
+
+    monkeypatch.setattr("bot.cogs.review_cog.asyncio.sleep", fake_sleep)
+
+    thread = make_thread(555)
+    message = make_message(thread)
+
+    await cog.on_message(message)
+
+    assert thread.id in cog._reclose_tasks
+    await cog._reclose_tasks[thread.id]
+
+    thread.edit.assert_awaited_once_with(archived=True, locked=True)
+    assert thread.id not in cog._reclose_tasks
+
+
+async def test_on_message_ignores_pending_verification(guild_config):
+    from db.models import QuestionAnswer, VerificationStatus, VerificationType
+
+    bot = make_bot(guild_config)
+    pending = Verification(
+        user_id="42", guild_id="1000", username="user#0001",
+        verification_type=VerificationType.FAN,
+        answers=[QuestionAnswer(question="Q1", answer="a b c d e", word_count=5)],
+        status=VerificationStatus.RESUBMISSION_REQUESTED, thread_id="555",
+    )
+    bot.verification_repo.get_by_thread = AsyncMock(return_value=pending)
+    cog = ReviewCog(bot)
+
+    thread = make_thread(555)
+    message = make_message(thread)
+
+    await cog.on_message(message)
+
+    assert thread.id not in cog._reclose_tasks
+    thread.edit.assert_not_awaited()
+
+
+async def test_on_message_ignores_non_thread_channels(guild_config):
+    bot = make_bot(guild_config)
+    cog = ReviewCog(bot)
+
+    channel = MagicMock(spec=discord.TextChannel)
+    message = make_message(channel)
+
+    await cog.on_message(message)
+
+    bot.verification_repo.get_by_thread.assert_not_awaited()
+
+
+async def test_on_message_ignores_bot_authored_messages(guild_config):
+    bot = make_bot(guild_config)
+    cog = ReviewCog(bot)
+
+    thread = make_thread(555)
+    message = make_message(thread, author_is_bot=True)
+
+    await cog.on_message(message)
+
+    bot.verification_repo.get_by_thread.assert_not_awaited()
+    assert thread.id not in cog._reclose_tasks
+
+
+async def test_on_message_debounces_repeated_pokes(guild_config, monkeypatch):
+    from db.models import QuestionAnswer, VerificationStatus, VerificationType
+
+    bot = make_bot(guild_config)
+    resolved = Verification(
+        user_id="42", guild_id="1000", username="user#0001",
+        verification_type=VerificationType.FAN,
+        answers=[QuestionAnswer(question="Q1", answer="a b c d e", word_count=5)],
+        status=VerificationStatus.REJECTED, thread_id="555",
+    )
+    bot.verification_repo.get_by_thread = AsyncMock(return_value=resolved)
+    cog = ReviewCog(bot)
+
+    async def slow_sleep(seconds):
+        await asyncio.sleep(3600)
+
+    monkeypatch.setattr("bot.cogs.review_cog.asyncio.sleep", slow_sleep)
+
+    thread = make_thread(555)
+    message = make_message(thread)
+
+    await cog.on_message(message)
+    first_task = cog._reclose_tasks[thread.id]
+
+    await cog.on_message(message)
+    second_task = cog._reclose_tasks[thread.id]
+
+    assert first_task is second_task
+    assert bot.verification_repo.get_by_thread.await_count == 1
+
+    first_task.cancel()

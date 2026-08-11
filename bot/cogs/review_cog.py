@@ -40,6 +40,13 @@ if TYPE_CHECKING:
 
 log = get_logger(__name__)
 
+RECLOSE_DELAY_SECONDS = 600
+_TERMINAL_STATUSES = (
+    VerificationStatus.ACCEPTED,
+    VerificationStatus.REJECTED,
+    VerificationStatus.EXPIRED,
+)
+
 
 
 ###################### fetch record verification view 
@@ -142,6 +149,40 @@ class ReviewCog(commands.Cog, name="Review"):
         # needs so the task can't be silently GC'd mid-run, and as the re-entrancy guard
         self._bulk_review_tasks: Dict[int, asyncio.Task] = {}
         self._slow_mode_tasks: Dict[int, asyncio.Task] = {}
+        # keyed by thread_id — debounces repeated pokes at a resolved thread into
+        # a single re-archive timer instead of stacking one per message/update
+        self._reclose_tasks: Dict[int, asyncio.Task] = {}
+
+    @commands.Cog.listener()
+    async def on_message(self, message: discord.Message) -> None:
+        if message.author.bot:
+            return
+        thread = message.channel
+        if not isinstance(thread, discord.Thread):
+            return
+
+        existing = self._reclose_tasks.get(thread.id)
+        if existing is not None and not existing.done():
+            return
+
+        verification = await self.bot.verification_repo.get_by_thread(str(thread.id))
+        if verification is None or verification.status not in _TERMINAL_STATUSES:
+            return
+
+        async def _reclose() -> None:
+            try:
+                await asyncio.sleep(RECLOSE_DELAY_SECONDS)
+                await thread.edit(archived=True, locked=True)
+                log.info(
+                    "Re-archived resolved thread after activity: thread=%s status=%s",
+                    thread.id, verification.status.value,
+                )
+            except discord.HTTPException as exc:
+                log.warning("Failed to re-archive thread %s: %s", thread.id, exc)
+            finally:
+                self._reclose_tasks.pop(thread.id, None)
+
+        self._reclose_tasks[thread.id] = asyncio.create_task(_reclose())
 
     # print("AFTER INTIT")
 
