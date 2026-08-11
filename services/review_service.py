@@ -696,6 +696,7 @@ class ReviewService:
                 clan_tag=verification.clan_tag,
                 model=config.openrouter_model,
                 vision_model=config.openrouter_vision_model,
+                extra_context=config.extra_context,
             )
         except RuntimeError as exc:
             log.warning("Auto-mode LLM call failed, falling back to manual: %s", exc)

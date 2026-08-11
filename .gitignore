@@ -13,3 +13,4 @@ mod_guide.md
 *.png
 .claude
 issues.md
+.pytest_cache/

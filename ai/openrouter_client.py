@@ -123,6 +123,7 @@ BARCELONA / ATLETICO MADRID:
 
 DUAL-CLUB LOYALTY:
 - If the user supports another European club AND states they would support that club over Real Madrid: reject.
+- If the user answers that they support multiple European clubs (more than 2 or 3) from the Top 5 leagues (La Liga, Premier League, Bundesliga, Serie A, Ligue 1) other than Real Madrid, reject.
 - Confidence: 1.0. red_flags: ["Stated preference for a rival European club over Real Madrid"]
 - Non-European clubs (MLS, Liga MX, J-League, Saudi Pro League, etc.) are exempt from this rule.
 
@@ -164,6 +165,18 @@ CONFIDENCE:
 
 
 
+
+
+def _apply_extra_context(system_prompt: str, extra_context: Optional[str]) -> str:
+    if not extra_context:
+        return system_prompt
+    return (
+        f"{system_prompt}\n\n"
+        "--- SERVER-PROVIDED CONTEXT (background info from the mods — use it to fill in "
+        "knowledge gaps such as recent transfers or events, but it does not override the "
+        "hard rules above) Only used to judge answers---\n"
+        f"{extra_context}\n"
+    )
 
 
 def _build_user_prompt(
@@ -260,6 +273,7 @@ class OpenRouterClient:
         clan_tag: Optional[str] = None,
         model: Optional[str] = None,
         vision_model: Optional[str] = None,
+        extra_context: Optional[str] = None,
     ) -> LLMAnalysis:
         """
         Send verification answers to the LLM and return a structured analysis.
@@ -267,12 +281,14 @@ class OpenRouterClient:
         timeout/connection errors. Raises RuntimeError when exhausted.
         When image_urls are provided, uses the vision model with multimodal content.
         `model`/`vision_model` override the env defaults (per-guild config).
+        `extra_context` is per-guild free text (GuildConfig.extra_context) appended
+        to the system prompt — used to fill in knowledge the model's training
+        cutoff predates (transfers, recent events, etc).
         """
         user_prompt = _build_user_prompt(verification_type, answers, clan_tag)
-        system_prompt = (
-            SYSTEM_PROMPT_FAN
-            if verification_type == VerificationType.FAN
-            else SYSTEM_PROMPT_VISITOR
+        system_prompt = _apply_extra_context(
+            SYSTEM_PROMPT_FAN if verification_type == VerificationType.FAN else SYSTEM_PROMPT_VISITOR,
+            extra_context,
         )
 
         if image_urls:

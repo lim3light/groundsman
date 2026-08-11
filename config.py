@@ -45,7 +45,21 @@ class Settings(BaseSettings):
     ### will see faster dev changes
 
     GUILD_ID: Optional[int] = None
-    OWNER_ID: Optional[int] = None
+    OWNER_ID: str = ""  # legacy var name, still honoured — accepts one ID or a comma-separated list
+    OWNER_IDS: str = ""  # comma-separated, e.g. "123456789012345678,234567890123456789"
+
+    @property
+    def owner_ids(self) -> List[int]:
+        raw = f"{self.OWNER_ID},{self.OWNER_IDS}"
+        seen: List[int] = []
+        for part in raw.split(","):
+            part = part.strip()
+            if not part:
+                continue
+            owner_id = int(part)
+            if owner_id not in seen:
+                seen.append(owner_id)
+        return seen
 
 
 settings = Settings()

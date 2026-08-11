@@ -113,7 +113,7 @@ def _build_config_pages(
         ),
         inline=False,
     )
-    p1.set_footer(text=f"Page 1/2 · Guild ID: {config.guild_id} · Last updated")
+    p1.set_footer(text=f"Page 1/3 · Guild ID: {config.guild_id} · Last updated")
 
     #  Page 2: Questions 
     p2 = discord.Embed(
@@ -131,9 +131,28 @@ def _build_config_pages(
         value=questions_block(config.fan_questions),
         inline=False,
     )
-    p2.set_footer(text=f"Page 2/2 · Guild ID: {config.guild_id} · Last updated")
+    p2.set_footer(text=f"Page 2/3 · Guild ID: {config.guild_id} · Last updated")
 
-    return [p1, p2]
+    #  Page 3: AI context
+    p3 = discord.Embed(
+        title=f"AI Reviewer Context — {guild.name}",
+        colour=discord.Colour.blurple(),
+        timestamp=config.updated_at,
+    )
+    if config.extra_context:
+        preview = config.extra_context[:1000]
+        if len(config.extra_context) > 1000:
+            preview += "…"
+        p3.add_field(
+            name=f"Extra Context ({len(config.extra_context)} characters)",
+            value=preview,
+            inline=False,
+        )
+    else:
+        p3.add_field(name="Extra Context", value="`not set`", inline=False)
+    p3.set_footer(text=f"Page 3/3 · Guild ID: {config.guild_id} · Last updated")
+
+    return [p1, p2, p3]
 
 
 class ConfigPagesView(discord.ui.View):
@@ -192,6 +211,36 @@ class ConfigPagesView(discord.ui.View):
 
 
 
+
+
+class AddContextModal(discord.ui.Modal, title="Server AI Context"):
+    context_input = discord.ui.TextInput(
+        label="Extra context for the AI reviewer",
+        style=discord.TextStyle.paragraph,
+        max_length=4000,
+        required=False,
+        placeholder="e.g. Real Madrid signed <player> in 2026; <player> is now club captain...",
+    )
+
+    def __init__(self, guild_config_repo, guild_id: str, current_value: Optional[str]) -> None:
+        super().__init__(timeout=600)
+        self._guild_config_repo = guild_config_repo
+        self._guild_id = guild_id
+        if current_value:
+            self.context_input.default = current_value
+
+    async def on_submit(self, interaction: discord.Interaction) -> None:
+        await interaction.response.defer(thinking=True, ephemeral=True)
+        value = self.context_input.value.strip() or None
+        await self._guild_config_repo.set_field(self._guild_id, "extra_context", value)
+        if value:
+            await interaction.followup.send(f"AI context updated ({len(value)} characters).")
+        else:
+            await interaction.followup.send("AI context cleared.")
+        log.info(
+            "configure add_context: guild=%s by=%s chars=%d",
+            self._guild_id, interaction.user, len(value or ""),
+        )
 
 
 class SetupCog(commands.Cog, name="Setup"):
@@ -372,6 +421,24 @@ class SetupCog(commands.Cog, name="Setup"):
             f"{len(keys)} OpenRouter key(s) saved. Requests will rotate through them.",
         )
         log.info("OpenRouter keys updated: guild=%s count=%d", interaction.guild.id, len(keys))
+
+
+    ################## AI context addition
+
+    @configure_group.command(
+        name="add_context",
+        description="Add free-form background info for the AI reviewer (e.g. recent transfers, knowledge-cutoff gaps)",
+    )
+    @is_owner_or_admin()
+    async def add_context(self, interaction: discord.Interaction) -> None:
+        config = await self.bot.guild_config_repo.get(str(interaction.guild.id))
+        await interaction.response.send_modal(
+            AddContextModal(
+                guild_config_repo=self.bot.guild_config_repo,
+                guild_id=str(interaction.guild.id),
+                current_value=config.extra_context,
+            )
+        )
 
 
     @configure_group.command(

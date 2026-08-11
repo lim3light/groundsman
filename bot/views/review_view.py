@@ -317,6 +317,7 @@ class ReviewView(discord.ui.View):
                 clan_tag=self._verification.clan_tag,
                 model=self._config.openrouter_model,
                 vision_model=self._config.openrouter_vision_model,
+                extra_context=self._config.extra_context,
             )
 
         except RuntimeError as exc:

@@ -1,8 +1,8 @@
 """
 Owner-override permission system for the bot.
 
-Allows a single "owner" user to execute any admin command regardless of guild permissions.
-Gracefully falls back to standard permission checks if OWNER_ID is not set.
+Allows a set of "owner" users (OWNER_IDS) to execute any admin command regardless of guild permissions.
+Gracefully falls back to standard permission checks if no owner IDs are configured.
 """
 from functools import wraps
 from typing import Optional, Callable, Any
@@ -31,7 +31,7 @@ def is_owner_or_admin() -> Callable:
     """
     async def predicate(interaction: discord.Interaction) -> bool:
         # Owner overrides everything
-        if settings.OWNER_ID and interaction.user.id == settings.OWNER_ID:
+        if interaction.user.id in settings.owner_ids:
             log.info("Owner %s executing command: %s", interaction.user, interaction.command.name)
             return True
         
@@ -68,15 +68,15 @@ def is_owner() -> Callable:
             ...
     """
     async def predicate(interaction: discord.Interaction) -> bool:
-        if settings.OWNER_ID is None:
+        if not settings.owner_ids:
             await interaction.response.send_message(
-                "OWNER_ID not configured.",
+                "OWNER_IDS not configured.",
                 ephemeral=True,
             )
-            log.error("OWNER_ID not set; owner-only command rejected")
+            log.error("OWNER_IDS not set; owner-only command rejected")
             return False
-        
-        if interaction.user.id == settings.OWNER_ID:
+
+        if interaction.user.id in settings.owner_ids:
             log.info("Owner %s executing owner-only command: %s", interaction.user, interaction.command.name)
             return True
         
@@ -100,7 +100,7 @@ def owner_or_admin_required(func: Callable) -> Callable:
     """Decorator style for standalone command functions (less common in discord.py)."""
     @wraps(func)
     async def wrapper(interaction: discord.Interaction, *args: Any, **kwargs: Any) -> Any:
-        if settings.OWNER_ID and interaction.user.id == settings.OWNER_ID:
+        if interaction.user.id in settings.owner_ids:
             return await func(interaction, *args, **kwargs)
         if interaction.user.guild_permissions.administrator:
             return await func(interaction, *args, **kwargs)
