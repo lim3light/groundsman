@@ -44,7 +44,8 @@ class VerificationStatus(str, Enum):
 class ReviewMethod(str, Enum):
     MANUAL = "manual"
     LLM = "llm"
-    FAST_TRACK = "fast_track"  ##### feature req -- adding for existing record 
+    FAST_TRACK = "fast_track"  ##### feature req -- adding for existing record
+    PENA = "pena_invite"  ##### feature req -- peña invite link auto-accept
 
 
 class QuestionAnswer(BaseModel):
@@ -97,6 +98,9 @@ class GuildConfig(BaseModel):
     visitor_role_id: Optional[str] = None
     fan_role_id: Optional[str] = None
     rejected_role_id: Optional[str] = None
+    pena_section_enabled: bool = False  ### feature req -- peña invite gate
+    pena_links: List[str] = Field(default_factory=list)  ### presaved peña invite links to match against
+    pena_role_ids: List[str] = Field(default_factory=list)  ### extra roles granted on top of fan_role
     fast_track_enabled: bool = True
     mod_ping_failures_only: bool = False
     min_account_age_days: int = 0
@@ -106,7 +110,8 @@ class GuildConfig(BaseModel):
     mod_review_channel_id: Optional[str] = None
     public_log_channel_id: Optional[str] = None
     log_channel_id: Optional[str] = None
-    welcome_channel_id: Optional[str] = None
+    welcome_channel_id: Optional[str] = None  # fan welcome channel
+    welcome_visitor_channel_id: Optional[str] = None
     verification_message_id: Optional[str] = None
     word_min: int = 5
     word_max: int = 60

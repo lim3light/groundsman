@@ -340,6 +340,67 @@ class ReviewCog(commands.Cog, name="Review"):
 
 
     @review_group.command(
+        name="revoke_pena",
+        description="Revoke peña-granted roles from a user",
+    )
+    @app_commands.describe(
+        user_id="User ID to revoke peña roles from (optional if run inside their verification thread)",
+    )
+    async def revoke_pena(
+        self,
+        interaction: discord.Interaction,
+        user_id: Optional[str] = None,
+    ) -> None:
+        await interaction.response.defer(thinking=True)
+
+        guild = interaction.guild
+        mod = interaction.user
+
+        target_user_id = user_id
+        if target_user_id is None:
+            thread = interaction.channel
+            if not isinstance(thread, discord.Thread):
+                await interaction.followup.send(
+                    "Provide a `user_id`, or run this inside the user's verification thread."
+                )
+                return
+            verification = await self.bot.verification_repo.get_by_thread(str(thread.id))
+            if verification is None:
+                await interaction.followup.send("No verification record found for this thread.")
+                return
+            target_user_id = verification.user_id
+
+        config = await self.bot.guild_config_repo.get(str(guild.id))
+        if not config.pena_role_ids:
+            await interaction.followup.send("No peña roles are configured for this server.")
+            return
+
+        member = guild.get_member(int(target_user_id))
+        if member is None:
+            try:
+                member = await guild.fetch_member(int(target_user_id))
+            except discord.NotFound:
+                member = None
+        if member is None:
+            await interaction.followup.send(f"User `{target_user_id}` is not in this server.")
+            return
+
+        removed = await self.bot.review_service.revoke_pena_roles(guild, member, config)
+        if not removed:
+            await interaction.followup.send(f"{member.mention} has no peña roles to revoke.")
+            return
+
+        await interaction.followup.send(
+            f"**Revoked peña role(s)** from {member.mention}: "
+            f"{' '.join(r.mention for r in removed)} — processed by {mod.mention}"
+        )
+        log.info(
+            "review revoke_pena: user=%s guild=%s roles=%s by=%s",
+            target_user_id, guild.id, [r.id for r in removed], mod,
+        )
+
+
+    @review_group.command(
     name="lookup",
     description="Fetch all verification records for a user from the database",
     )

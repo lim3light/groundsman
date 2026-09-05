@@ -24,6 +24,7 @@ log = get_logger(__name__)
 
 VISITOR_BTN_ID = "verify_visitor_btn"
 FAN_BTN_ID = "verify_fan_btn"
+PENA_BTN_ID = "verify_pena_btn"
 
 
 class VerificationView(discord.ui.View):
@@ -69,6 +70,17 @@ class VerificationView(discord.ui.View):
     ) -> None:
         await self._handle_fan(interaction) ####
         # await self._handle(interaction, VerificationType.FAN)
+
+    @discord.ui.button(
+        label="Peña Invite",
+        style=discord.ButtonStyle.secondary,
+        emoji="🎟️",
+        custom_id=PENA_BTN_ID,
+    )
+    async def pena_button(
+        self, interaction: discord.Interaction, button: discord.ui.Button
+    ) -> None:
+        await self._handle_pena(interaction)
 
     async def _handle(
         self,
@@ -189,6 +201,59 @@ class VerificationView(discord.ui.View):
             ephemeral=True,
         )
         log.info("FanPreCheck sent: user=%s guild=%s", user_id, guild_id)
+
+    ############### peña invite link
+    async def _handle_pena(self, interaction: discord.Interaction) -> None:
+        from bot.modals.pena_modal import PenaInviteModal
+
+        guild = interaction.guild
+        user = interaction.user
+
+        if guild is None or not isinstance(user, discord.Member):
+            await interaction.response.send_message(
+                "This can only be used inside the server.", ephemeral=True
+            )
+            return
+
+        guild_id = str(guild.id)
+        user_id = str(user.id)
+
+        config = await self._guild_config_repo.get(guild_id)
+
+        # Gate must be checked before anything else — disabled means unusable
+        # for everyone, regardless of account age or pending status.
+        if not config.pena_section_enabled:
+            await interaction.response.send_message(
+                "This verification option isn't available right now.", ephemeral=True
+            )
+            return
+
+        if not await self._check_account_age(interaction, user, config):
+            return
+
+        existing = await self._verification_repo.get_pending(user_id, guild_id)
+        if existing:
+            await interaction.response.send_message(
+                "⏳ You already have a pending verification. "
+                "Please wait for the mod team to review it.",
+                ephemeral=True,
+            )
+            return
+
+        if not config.pena_links or not config.pena_role_ids:
+            await interaction.response.send_message(
+                "⚠️ Peña verification is not set up yet. Contact an admin.",
+                ephemeral=True,
+            )
+            return
+
+        modal = PenaInviteModal(
+            config=config,
+            verification_service=self._verification_service,
+            review_service=self._review_service,
+        )
+        await interaction.response.send_modal(modal)
+        log.info("Peña modal opened: user=%s guild=%s", user_id, guild_id)
 
     async def _check_account_age(
         self,

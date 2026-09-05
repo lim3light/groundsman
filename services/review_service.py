@@ -307,6 +307,29 @@ def _fast_track_embed(
     return embed
 
 
+def _pena_embed(
+    verification: Verification,
+    member: Optional[discord.Member],
+    matched_link: str,
+) -> discord.Embed:
+    embed = discord.Embed(
+        title="🎟️ Peña Invite — Auto-Accepted",
+        description="Submitted invite link matched a configured peña. Accepted as Madridista automatically.",
+        colour=discord.Colour.yellow(),
+        timestamp=datetime.utcnow(),
+    )
+    if member:
+        embed.set_thumbnail(url=member.display_avatar.url)
+    embed.add_field(
+        name="User",
+        value=f"<@{verification.user_id}> (`{verification.username}`)",
+        inline=True,
+    )
+    embed.add_field(name="Matched Link", value=matched_link, inline=False)
+    embed.set_footer(text=f"User ID: {verification.user_id} · Peña-accepted by bot")
+    return embed
+
+
 def _welcome_embed(
     member: discord.Member, verification_type: VerificationType
 ) -> discord.Embed:
@@ -321,6 +344,7 @@ def _welcome_embed(
         colour=discord.Colour.gold(),
         timestamp=datetime.utcnow(),
     )
+    embed.set_author(name=member.mention) ## mentioning user in welcome
     embed.set_thumbnail(url=member.display_avatar.url)
     return embed
 
@@ -1004,10 +1028,15 @@ class ReviewService:
         method: ReviewMethod,
         config: GuildConfig,
         assigned_role_type: Optional[VerificationType] = None,
+        extra_role_ids: Optional[List[str]] = None,
     ) -> None:
         """
         Apply a decision. Side effects run concurrently — a failure in one
         (e.g. welcome message) does not block the others.
+
+        extra_role_ids are granted on top of the normal outcome role when
+        status is ACCEPTED (e.g. a peña role stacked on top of fan_role) —
+        purely additive, never stripped by the outcome-role override logic.
         """
 
         effective_role_type = (   #### fix for log embed, granted as won't show assigned role type as default in case of rejection now 
@@ -1047,7 +1076,7 @@ class ReviewService:
 
         # 3. Run all side effects concurrently
         side_effects = [
-            self._assign_role(guild, member, status, effective_role_type, config),
+            self._assign_role(guild, member, status, effective_role_type, config, extra_role_ids),
             self._post_log(guild, verification, status, reviewed_by, method, config),
             self._post_welcome(guild, member, effective_role_type, status, config),
             self._archive_thread(thread),
@@ -1073,6 +1102,92 @@ class ReviewService:
             reviewed_by,
         )
 
+    # ── Peña invite auto-accept ────────────────────────────────────────────
+
+    async def finalize_pena(
+        self,
+        guild: discord.Guild,
+        verification: Verification,
+        config: GuildConfig,
+        matched_link: str,
+    ) -> Optional[discord.Thread]:
+        """
+        Auto-accept a peña-invite verification: creates an audit thread,
+        then runs it through the same finalize() path as any other decision
+        (fan_role + config.pena_role_ids stacked on top via extra_role_ids).
+        """
+        if not config.mod_review_channel_id:
+            log.error("mod_review_channel_id not configured for guild=%s", guild.id)
+            return None
+
+        channel = guild.get_channel(int(config.mod_review_channel_id))
+        if not isinstance(channel, discord.TextChannel):
+            log.error("mod_review_channel is not a TextChannel: %s", config.mod_review_channel_id)
+            return None
+
+        thread_name = f"[PEÑA] {verification.username[:40]}-{verification.user_id[-4:]}"
+        try:
+            thread = await channel.create_thread(
+                name=thread_name,
+                type=discord.ChannelType.public_thread,
+                auto_archive_duration=10080,
+            )
+        except discord.HTTPException as exc:
+            log.error("Failed to create peña verification thread: %s", exc)
+            return None
+
+        await self._verifications.set_thread_id(
+            verification.user_id, verification.guild_id, str(thread.id)
+        )
+
+        member = guild.get_member(int(verification.user_id))
+        if member is None:
+            try:
+                member = await guild.fetch_member(int(verification.user_id))
+            except discord.NotFound:
+                member = None
+
+        await thread.send(embed=_pena_embed(verification, member, matched_link))
+
+        await self.finalize(
+            guild=guild,
+            thread=thread,
+            verification=verification,
+            status=VerificationStatus.ACCEPTED,
+            reviewed_by=guild.me,
+            method=ReviewMethod.PENA,
+            config=config,
+            assigned_role_type=VerificationType.FAN,
+            extra_role_ids=config.pena_role_ids,
+        )
+
+        log.info(
+            "Peña verification finalized: user=%s thread=%s link=%s",
+            verification.user_id, thread.id, matched_link,
+        )
+        return thread
+
+    async def revoke_pena_roles(
+        self,
+        guild: discord.Guild,
+        member: discord.Member,
+        config: GuildConfig,
+    ) -> List[discord.Role]:
+        """Strips configured pena_role_ids from a member. Returns the roles removed."""
+        if not config.pena_role_ids:
+            return []
+        roles = [
+            r for rid in config.pena_role_ids
+            if (r := guild.get_role(int(rid))) is not None and r in member.roles
+        ]
+        if roles:
+            await member.remove_roles(*roles, reason="Peña verification revoked")
+            log.info(
+                "Revoked %d peña role(s) from member %s: %s",
+                len(roles), member.id, [r.name for r in roles],
+            )
+        return roles
+
     # ── Side effect helpers ───────────────────────────────────────────────
 
     async def _assign_role(
@@ -1082,6 +1197,7 @@ class ReviewService:
         status: VerificationStatus,
         verification_type: Optional[VerificationType],
         config: GuildConfig,
+        extra_role_ids: Optional[List[str]] = None,
     ) -> None:
         if member is None:
             return
@@ -1140,6 +1256,18 @@ class ReviewService:
                 await member.add_roles(role, reason=f"Verification {status.value}")
                 log.info("Role '%s' assigned to member %s", role.name, member.id)
 
+        if status == VerificationStatus.ACCEPTED and extra_role_ids:
+            extra_roles = [
+                r for rid in extra_role_ids
+                if (r := guild.get_role(int(rid))) is not None and r not in member.roles
+            ]
+            if extra_roles:
+                await member.add_roles(*extra_roles, reason=f"Verification {status.value} (extra roles)")
+                log.info(
+                    "Granted %d extra role(s) to member %s: %s",
+                    len(extra_roles), member.id, [r.name for r in extra_roles],
+                )
+
     async def _post_log(
         self,
         guild: discord.Guild,
@@ -1166,12 +1294,17 @@ class ReviewService:
     ) -> None:
         if status != VerificationStatus.ACCEPTED or member is None:
             return
-        if not config.welcome_channel_id:
+        channel_id = (
+            config.welcome_channel_id if verification_type == VerificationType.FAN
+            else config.welcome_visitor_channel_id if verification_type == VerificationType.VISITOR
+            else None
+        )
+        if not channel_id:
             return
-        channel = guild.get_channel(int(config.welcome_channel_id))
+        channel = guild.get_channel(int(channel_id))
         if not isinstance(channel, discord.TextChannel):
             return
-        await channel.send(embed=_welcome_embed(member, verification_type))
+        await channel.send(content=member.mention, embed=_welcome_embed(member, verification_type))
 
     async def _archive_thread(self, thread: discord.Thread) -> None:
         await thread.edit(archived=True, locked=True)

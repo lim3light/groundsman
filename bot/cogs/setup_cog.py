@@ -68,6 +68,16 @@ def _build_config_pages(
         value=roles_list(config.roles_to_remove),
         inline=False,
     )
+    pena_status = "Enabled" if config.pena_section_enabled else "Disabled"
+    p1.add_field(
+        name="Peña Invite Verification",
+        value=(
+            f"Status: **{pena_status}**\n"
+            f"Links configured: **{len(config.pena_links)}**\n"
+            f"Roles: {roles_list(config.pena_role_ids)}"
+        ),
+        inline=False,
+    )
     ping_mode = "failures & AI low-confidence only" if config.mod_ping_failures_only else "all new verifications"
     p1.add_field(
         name=f"Mod Roles (pinged on {ping_mode})",
@@ -80,7 +90,8 @@ def _build_config_pages(
             f"Verification: {channel_mention(config.verification_channel_id)}\n"
             f"Mod Review: {channel_mention(config.mod_review_channel_id)}\n"
             f"Log: {channel_mention(config.log_channel_id)}\n"
-            f"Welcome: {channel_mention(config.welcome_channel_id)}\n"
+            f"Welcome (Fan): {channel_mention(config.welcome_channel_id)}\n"
+            f"Welcome (Visitor): {channel_mention(config.welcome_visitor_channel_id)}\n"
             f"Thread for Public Log: {channel_mention(config.public_log_channel_id)}"
         ),
         inline=False,
@@ -387,6 +398,94 @@ class SetupCog(commands.Cog, name="Setup"):
         )
 
 
+    #### peña invite verification ####
+
+    @configure_group.command(
+        name="pena_section",
+        description="Enable or disable the Peña invite verification button",
+    )
+    @is_owner_or_admin()
+    @app_commands.describe(
+        enabled="True to allow users to verify via a peña invite link, False to disable it entirely",
+    )
+    async def configure_pena_section(
+        self,
+        interaction: discord.Interaction,
+        enabled: bool,
+    ) -> None:
+        await interaction.response.defer()
+        config = await self.bot.guild_config_repo.get(str(interaction.guild.id))
+        config.pena_section_enabled = enabled
+        await self.bot.guild_config_repo.upsert(config)
+
+        status = "**ENABLED**" if enabled else "**DISABLED**"
+        await interaction.followup.send(f"Peña invite verification is now {status}.")
+        log.info("pena_section configured: guild=%s enabled=%s", interaction.guild.id, enabled)
+
+    @configure_group.command(
+        name="pena_links",
+        description="Set the peña invite links accepted for auto-verification (replaces the full list)",
+    )
+    @is_owner_or_admin()
+    @app_commands.describe(
+        links="Comma-separated list of accepted peña invite links",
+    )
+    async def configure_pena_links(
+        self,
+        interaction: discord.Interaction,
+        links: str,
+    ) -> None:
+        await interaction.response.defer()
+
+        parsed = [link.strip() for link in links.split(",") if link.strip()]
+        deduped = list(dict.fromkeys(parsed))
+
+        config = await self.bot.guild_config_repo.get(str(interaction.guild.id))
+        config.pena_links = deduped
+        await self.bot.guild_config_repo.upsert(config)
+
+        if deduped:
+            body = f"Peña links configured ({len(deduped)} total):\n" + "\n".join(f"• {link}" for link in deduped)
+        else:
+            body = "Peña links cleared."
+        await interaction.followup.send(body)
+        log.info("pena_links configured: guild=%s count=%d", interaction.guild.id, len(deduped))
+
+    @configure_group.command(
+        name="pena_roles",
+        description="Roles granted (on top of fan_role) to users verified via a peña invite link",
+    )
+    @is_owner_or_admin()
+    @app_commands.describe(
+        role1="Role to grant on peña verification",
+        role2="Second role (optional)",
+        role3="Third role (optional)",
+        role4="Fourth role (optional)",
+        role5="Fifth role (optional)",
+    )
+    async def configure_pena_roles(
+        self,
+        interaction: discord.Interaction,
+        role1: discord.Role,
+        role2: Optional[discord.Role] = None,
+        role3: Optional[discord.Role] = None,
+        role4: Optional[discord.Role] = None,
+        role5: Optional[discord.Role] = None,
+    ) -> None:
+        await interaction.response.defer()
+
+        roles = [r for r in (role1, role2, role3, role4, role5) if r is not None]
+        role_ids = [str(r.id) for r in roles]
+
+        config = await self.bot.guild_config_repo.get(str(interaction.guild.id))
+        config.pena_role_ids = role_ids
+        await self.bot.guild_config_repo.upsert(config)
+
+        role_mentions = " ".join(r.mention for r in roles)
+        await interaction.followup.send(f"Peña roles set:\n{role_mentions}")
+        log.info("pena_roles configured: guild=%s roles=%s", interaction.guild.id, role_ids)
+
+
     ################## open router key addition
 
     @configure_group.command(name="openrouter_keys",
@@ -636,36 +735,50 @@ class SetupCog(commands.Cog, name="Setup"):
 
     ### channel and other config
 
-    @configure_group.command(name="channels", description="Set mod-review, log,, public logs and welcome channels")
+    @configure_group.command(name="channels", description="Set mod-review, log, public logs and welcome channels")
     @is_owner_or_admin()
     @app_commands.describe(
         mod_review="Channel where review threads will be created",
         log_channel="Channel for decision logs",
-        welcome_channel="Channel for welcome messages on acceptance",
         public_logs_channel="Thread for public logs created under this channel",
+        welcome_fan_channel="Channel for welcome messages when a Fan is accepted (omit to leave unchanged)",
+        welcome_visitor_channel="Channel for welcome messages when a Visitor is accepted (omit to leave unchanged)",
     )
     async def configure_channels(
         self,
         interaction: discord.Interaction,
         mod_review: discord.TextChannel,
         log_channel: discord.TextChannel,
-        welcome_channel: discord.TextChannel,
         public_logs_channel: discord.TextChannel,
+        welcome_fan_channel: Optional[discord.TextChannel] = None,
+        welcome_visitor_channel: Optional[discord.TextChannel] = None,
     ) -> None:
         await interaction.response.defer()
         config = await self.bot.guild_config_repo.get(str(interaction.guild.id))
         config.mod_review_channel_id = str(mod_review.id)
         config.log_channel_id = str(log_channel.id)
-        config.welcome_channel_id = str(welcome_channel.id)
         config.public_log_channel_id = str(public_logs_channel.id)
+        if welcome_fan_channel is not None:
+            config.welcome_channel_id = str(welcome_fan_channel.id)
+        if welcome_visitor_channel is not None:
+            config.welcome_visitor_channel_id = str(welcome_visitor_channel.id)
 
         await self.bot.guild_config_repo.upsert(config)
+
+        def _current(channel_id: Optional[str]) -> str:
+            if not channel_id:
+                return "`not set`"
+            ch = interaction.guild.get_channel(int(channel_id))
+            return ch.mention if ch else f"`{channel_id}` *(deleted)*"
+
         await interaction.followup.send(
             f"Channels configured:\n"
             f"• Mod Review: {mod_review.mention}\n"
             f"• Log: {log_channel.mention}\n"
-            f"• Welcome: {welcome_channel.mention}\n"
-            f"• Thread for Public Log: {public_logs_channel.mention}"
+            f"• Welcome (Fan): {_current(config.welcome_channel_id)}\n"
+            f"• Welcome (Visitor): {_current(config.welcome_visitor_channel_id)}\n"
+            f"• Thread for Public Log: {public_logs_channel.mention}\n"
+            f"If a welcome channel isn't set for a role, no welcome message is sent for that role."
         )
 
     ########### adding questions for visitors and fans ###########
