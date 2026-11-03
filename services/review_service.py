@@ -359,7 +359,6 @@ def _welcome_embed(
         colour=discord.Colour.gold(),
         timestamp=datetime.utcnow(),
     )
-    embed.set_author(name=member.mention) ## mentioning user in welcome
     embed.set_thumbnail(url=member.display_avatar.url)
     return embed
 
