@@ -335,3 +335,35 @@ async def test_review_all_pending_no_log_channel_configured_does_not_error(revie
     counts = await review_service.review_all_pending(guild, guild_config)
 
     assert counts == {"processed": 0, "deferred": 0, "failed": 0, "skipped": 0}
+
+
+async def _run_auto_finalize(review_service, repo, guild_config, status_when_llm_returns):
+    from db.models import LLMAnalysis
+
+    guild_config.auto_confidence_threshold = 0.75
+    repo.set_llm_analysis = AsyncMock()
+    repo.get_by_thread = AsyncMock(return_value=make_verification(status=status_when_llm_returns))
+    review_service.finalize = AsyncMock()
+
+    llm = MagicMock()
+    llm.analyze_verification = AsyncMock(
+        return_value=LLMAnalysis(recommendation="accept", confidence=0.95, reasoning="ok")
+    )
+    thread = MagicMock(spec=discord.Thread)
+    thread.id = 999
+    thread.send = AsyncMock()
+
+    await review_service._try_auto_finalize(
+        make_guild(), thread, make_verification(), guild_config, llm
+    )
+    return review_service.finalize
+
+
+async def test_auto_finalize_skips_when_mod_decided_during_llm_call(review_service, repo, guild_config):
+    finalize = await _run_auto_finalize(review_service, repo, guild_config, VerificationStatus.ACCEPTED)
+    finalize.assert_not_awaited()
+
+
+async def test_auto_finalize_acts_when_still_pending(review_service, repo, guild_config):
+    finalize = await _run_auto_finalize(review_service, repo, guild_config, VerificationStatus.PENDING)
+    finalize.assert_awaited_once()

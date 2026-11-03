@@ -14,6 +14,13 @@ from utils.logger import get_logger
 
 log = get_logger(__name__)
 
+# PENDING = first decision; ACCEPTED/REJECTED = mod override of an earlier decision
+_RESOLVABLE_STATUSES = (
+    VerificationStatus.PENDING.value,
+    VerificationStatus.ACCEPTED.value,
+    VerificationStatus.REJECTED.value,
+)
+
 
 
 
@@ -142,12 +149,22 @@ class VerificationRepository:
 
     ) -> Optional[Verification]:
         """
-        Mark a verification as accepted/rejected.
+        Mark a verification as accepted/rejected, or override a previous decision.
+        Only ever touches the newest doc in the thread — resubmissions reuse the
+        thread, so older docs there are history and must stay untouched.
         Returns the updated verification document.
         """
+        # _id tiebreak: created_at is stored at ms precision, ObjectIds increase per insert
+        latest = await self._col.find_one(
+            {"thread_id": thread_id}, sort=[("created_at", -1), ("_id", -1)]
+        )
+        if latest is None or latest["status"] not in _RESOLVABLE_STATUSES:
+            return None
+
         now = datetime.utcnow()
         result = await self._col.find_one_and_update(
-            {"thread_id": thread_id, "status": VerificationStatus.PENDING.value},
+            # status re-checked so a concurrent resubmission/expiry isn't overwritten
+            {"_id": latest["_id"], "status": latest["status"]},
             {
                 "$set": {
                     "status": status.value,

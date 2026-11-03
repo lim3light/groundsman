@@ -78,10 +78,15 @@ def _build_config_pages(
         ),
         inline=False,
     )
-    ping_mode = "failures & AI low-confidence only" if config.mod_ping_failures_only else "all new verifications"
+    ping_mode = "failures, AI low-confidence & severe AI rejections only" if config.mod_ping_failures_only else "all new verifications"
     p1.add_field(
         name=f"Mod Roles (pinged on {ping_mode})",
         value=roles_list(config.mod_role_ids),
+        inline=False,
+    )
+    p1.add_field(
+        name="Severe AI Rejection Pings",
+        value=", ".join(config.severe_ping_categories) or "`none`",
         inline=False,
     )
     p1.add_field(
@@ -286,7 +291,10 @@ class SetupCog(commands.Cog, name="Setup"):
             description=(
                 "Welcome! Please choose your verification path below.\n\n"
                 "**👤 Visitor** — new here and want to look around\n"
-                "**⭐ Madridista** — you're a fan and want full community access\n\n"
+                "**⭐ Madridista** — you're a fan and want full community access\n"
+                + ("**🎟️ Peña Invite** — you're a member of a peña and have its invite link\n"
+                   if config.pena_section_enabled else "")
+                + "\n"
                 "A popup will appear with a few short questions. "
                 "Answer honestly and a mod will review your submission shortly. DO NOT use gibberish to bypass word limits.\n"
                 "You can answer in English or Spanish."
@@ -298,8 +306,20 @@ class SetupCog(commands.Cog, name="Setup"):
         max_words = config.word_max
         embed.set_footer(text=f"Min {min_words} words, max {max_words} words per answer")
 
-        view = self.bot.make_verification_view()
-        msg = await channel.send(embed=embed, view=view)
+        view = self.bot.make_verification_view(include_pena=config.pena_section_enabled)
+
+        # Re-running in the same channel refreshes the existing message in place
+        # (e.g. to show/hide the Peña button) instead of posting a duplicate.
+        msg = None
+        if config.verification_message_id and config.verification_channel_id == str(channel.id):
+            try:
+                msg = await channel.fetch_message(int(config.verification_message_id))
+                await msg.edit(embed=embed, view=view)
+            except discord.NotFound:
+                msg = None
+        updated_in_place = msg is not None
+        if msg is None:
+            msg = await channel.send(embed=embed, view=view)
 
         # Persist message ID and channel ID
         config.verification_channel_id = str(channel.id)
@@ -307,7 +327,7 @@ class SetupCog(commands.Cog, name="Setup"):
         await self.bot.guild_config_repo.upsert(config)
 
         await interaction.followup.send(
-            f"Verification message posted in {channel.mention}. "
+            f"Verification message {'updated' if updated_in_place else 'posted'} in {channel.mention}. "
             f"Message ID: `{msg.id}`",
             ephemeral=True,
         )
@@ -419,7 +439,11 @@ class SetupCog(commands.Cog, name="Setup"):
         await self.bot.guild_config_repo.upsert(config)
 
         status = "**ENABLED**" if enabled else "**DISABLED**"
-        await interaction.followup.send(f"Peña invite verification is now {status}.")
+        await interaction.followup.send(
+            f"Peña invite verification is now {status}.\n"
+            f"Run `/setup_verification` again to {'show' if enabled else 'hide'} the Peña button "
+            f"on the verification message."
+        )
         log.info("pena_section configured: guild=%s enabled=%s", interaction.guild.id, enabled)
 
     @configure_group.command(
@@ -583,16 +607,20 @@ class SetupCog(commands.Cog, name="Setup"):
 
 
     ########### mod ids to ping
-    @configure_group.command(name="mod_roles", description="Roles to ping for verifications and/or content flags and AI failures")
+    @configure_group.command(name="ping_mod_roles", description="Roles to ping for verifications, content flags, AI failures and severe AI rejections")
     @app_commands.describe(
         role1="First mod role (optional)",
         role2="Second mod role (optional)",
         role3="Third mod role (optional)",
         role4="Fourth mod role (optional)",
         role5="Fifth mod role (optional)",
-        ping_on_failures_only="If True, mod roles are only pinged on filter flags and AI failures/low confidence",
+        ping_on_failures_only="If True, only ping on filter flags, AI failures/low confidence and severe AI rejections",
+        misogyny="Ping mods when the AI rejects for misogyny (omit to leave unchanged)",
+        racism="Ping mods when the AI rejects for racism (omit to leave unchanged)",
+        violence="Ping mods when the AI rejects for death threats / violence (omit to leave unchanged)",
+        other="Ping mods for all other AI rejection reasons (omit to leave unchanged)",
     )
-    async def configure_mod_roles(
+    async def configure_ping_mod_roles(
         self,
         interaction: discord.Interaction,
         role1: Optional[discord.Role] = None,
@@ -601,6 +629,10 @@ class SetupCog(commands.Cog, name="Setup"):
         role4: Optional[discord.Role] = None,
         role5: Optional[discord.Role] = None,
         ping_on_failures_only: Optional[bool] = None,
+        misogyny: Optional[bool] = None,
+        racism: Optional[bool] = None,
+        violence: Optional[bool] = None,
+        other: Optional[bool] = None,
     ) -> None:
         await interaction.response.defer()
         roles = [r for r in (role1, role2, role3, role4, role5) if r is not None]
@@ -609,15 +641,27 @@ class SetupCog(commands.Cog, name="Setup"):
             config.mod_role_ids = [str(r.id) for r in roles]
         if ping_on_failures_only is not None:
             config.mod_ping_failures_only = ping_on_failures_only
+
+        toggles = {"misogyny": misogyny, "racism": racism, "violence": violence, "other": other}
+        categories = list(config.severe_ping_categories)
+        for name, on in toggles.items():
+            if on is True and name not in categories:
+                categories.append(name)
+            elif on is False and name in categories:
+                categories.remove(name)
+        config.severe_ping_categories = categories
         await self.bot.guild_config_repo.upsert(config)
 
         mode_note = (
-            "\nPing mode: **failures & AI low-confidence only**"
+            "\nPing mode: **failures, AI low-confidence & severe AI rejections only**"
             if config.mod_ping_failures_only
             else "\nPing mode: **all new verifications**"
         )
+        severe_note = "\nSevere AI rejection pings: " + (
+            ", ".join(f"**{c}**" for c in categories) if categories else "*none*"
+        )
         await interaction.followup.send(
-            f"Mod roles set: {' '.join(r.mention for r in roles) or '*(unchanged)*'}{mode_note}"
+            f"Mod roles set: {' '.join(r.mention for r in roles) or '*(unchanged)*'}{mode_note}{severe_note}"
         )
 
     ### auto mode config command

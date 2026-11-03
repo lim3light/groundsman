@@ -418,7 +418,7 @@ attributes when an interaction fires.
 |---|---|
 | `roles` | Set visitor / fan / rejected role IDs |
 | `remove_roles` | Roles stripped from user on any finalization |
-| `mod_roles` | Roles pinged on new review threads and filter flags |
+| `ping_mod_roles` | Roles pinged on new review threads, filter flags and severe AI rejections (misogyny/racism/violence/other toggles) |
 | `channels` | Set mod-review, log, welcome, public-log channels |
 | `openrouter_keys` | 1–5 API keys, round-robin rotation |
 | `auto_mode` | Enable LLM auto-finalization + confidence threshold |

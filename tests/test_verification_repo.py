@@ -89,6 +89,64 @@ async def test_resolve_targets_pending_doc_not_stale_resubmission_doc(repo):
     assert VerificationStatus.PENDING not in statuses  # nothing left dangling as pending
 
 
+async def _resolve(repo, thread_id, status, role):
+    return await repo.resolve(
+        thread_id=thread_id,
+        status=status,
+        reviewed_by="mod1",
+        reviewed_by_username="mod#0001",
+        method=ReviewMethod.MANUAL,
+        final_role_type=role,
+    )
+
+
+async def test_override_updates_final_role_type_so_fast_track_sees_it(repo):
+    """Regression: fan → overridden to visitor must persist, or a rejoin fast-tracks to fan."""
+    await repo.create(_verification(thread_id="th5"))
+    await _resolve(repo, "th5", VerificationStatus.ACCEPTED, VerificationType.FAN)
+
+    updated = await _resolve(repo, "th5", VerificationStatus.ACCEPTED, VerificationType.VISITOR)
+
+    assert updated is not None
+    latest = await repo.get_latest_verification("u1", "g1")
+    assert latest.final_role_type == VerificationType.VISITOR
+
+
+async def test_override_accepted_to_rejected(repo):
+    await repo.create(_verification(thread_id="th6"))
+    await _resolve(repo, "th6", VerificationStatus.ACCEPTED, VerificationType.FAN)
+
+    updated = await _resolve(repo, "th6", VerificationStatus.REJECTED, VerificationType.REJECTED)
+
+    assert updated.status == VerificationStatus.REJECTED
+    assert updated.final_role_type == VerificationType.REJECTED
+
+
+async def test_override_in_reused_thread_only_touches_newest_doc(repo):
+    from datetime import datetime, timedelta
+
+    old = _verification(status=VerificationStatus.RESUBMISSION_REQUESTED, thread_id="th7")
+    old.created_at = datetime.utcnow() - timedelta(minutes=5)
+    await repo.create(old)
+    new = _verification(thread_id="th7")
+    new.created_at = datetime.utcnow()
+    await repo.create(new)
+    await _resolve(repo, "th7", VerificationStatus.ACCEPTED, VerificationType.FAN)
+
+    await _resolve(repo, "th7", VerificationStatus.ACCEPTED, VerificationType.VISITOR)
+
+    docs = await repo.get_all_for_user("u1", "g1")  # newest first
+    assert docs[0].final_role_type == VerificationType.VISITOR
+    assert docs[1].status == VerificationStatus.RESUBMISSION_REQUESTED
+    assert docs[1].final_role_type is None
+
+
+async def test_resolve_skips_thread_awaiting_resubmission(repo):
+    v = _verification(status=VerificationStatus.RESUBMISSION_REQUESTED, thread_id="th8")
+    await repo.create(v)
+    assert await _resolve(repo, "th8", VerificationStatus.ACCEPTED, VerificationType.FAN) is None
+
+
 async def test_resolve_no_match_returns_none(repo):
     result = await repo.resolve(
         thread_id="does-not-exist",

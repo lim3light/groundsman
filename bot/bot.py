@@ -43,7 +43,7 @@ class VerificationBot(commands.Bot):
         self.review_service: ReviewService
         self.openrouter_client: OpenRouterClient
 
-    def make_verification_view(self) -> discord.ui.View:
+    def make_verification_view(self, include_pena: bool = True) -> discord.ui.View:
         """Build a VerificationView with live deps (e.g. for /setup_verification)."""
         from bot.views.verification_view import VerificationView
 
@@ -53,6 +53,7 @@ class VerificationBot(commands.Bot):
             verification_service=self.verification_service,
             review_service=self.review_service,
             openrouter_client=self.openrouter_client,
+            include_pena=include_pena,
         )
 
     async def setup_hook(self) -> None:

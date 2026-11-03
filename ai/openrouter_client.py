@@ -4,7 +4,7 @@ from typing import List, Optional, Tuple
 
 import httpx
 from config import settings
-from db.models import LLMAnalysis, QuestionAnswer, VerificationType
+from db.models import LLMAnalysis, QuestionAnswer, RejectionCategory, VerificationType
 from utils.logger import get_logger
 
 log = get_logger(__name__)
@@ -17,8 +17,20 @@ ANALYSIS_SCHEMA = {
     "confidence": "float between 0.0 and 1.0",
     "reasoning": "2-4 sentence explanation",
     "suggested_role": "visitor | fan | null",
+    "rejection_category": "misogyny | racism | violence | other | null",
     "red_flags": "list of strings, can be empty",
 }
+
+_REJECTION_CATEGORY_RULES = """
+REJECTION CATEGORY:
+- When recommendation is "reject", set rejection_category to the most severe matching reason:
+  - "misogyny": sexist, misogynistic, or degrading language about women.
+  - "racism": racist language, racial or ethnic slurs, or hate based on race/ethnicity/nationality.
+  - "violence": death threats, threats of harm, or violently hostile language.
+  - "other": any other rejection reason (rival club, gibberish, trolling, spam, etc.).
+- Only use misogyny/racism/violence when the answers themselves contain it — not for rival-club support or low effort.
+- When recommendation is "accept", rejection_category must be null.
+"""
 
 
 
@@ -62,7 +74,7 @@ Guidelines:
 
 CONFIDENCE:
 - Reflect actual certainty. Ambiguous or mixed answers should score below 0.75.
-"""
+""" + _REJECTION_CATEGORY_RULES
 
 
 
@@ -157,9 +169,9 @@ are NOT evidence of Barcelona support and should not trigger rejection.
 
 
 CONFIDENCE:
-- Reflect actual certainty. Ambiguous or mixed answers should score below 0.75. 
+- Reflect actual certainty. Ambiguous or mixed answers should score below 0.75.
 - Do not confidently reject without clear evidence.
-"""
+""" + _REJECTION_CATEGORY_RULES
 
 
 
@@ -230,11 +242,19 @@ def _parse_and_validate(raw: str) -> LLMAnalysis:
     if suggested_role not in (None, "visitor", "fan"):
         suggested_role = None  # coerce unknown values rather than hard-failing
 
+    rejection_category: Optional[RejectionCategory] = None
+    if recommendation == "reject":
+        try:
+            rejection_category = RejectionCategory(str(data.get("rejection_category", "")).lower())
+        except ValueError:
+            rejection_category = RejectionCategory.OTHER  # missing/unknown on a reject
+
     return LLMAnalysis(
         recommendation=recommendation,
         confidence=confidence,
         reasoning=str(data.get("reasoning", ""))[:1000],  # truncate safety
         suggested_role=suggested_role,
+        rejection_category=rejection_category,
         red_flags=[str(f) for f in data.get("red_flags", [])],
         raw_response=raw,
     )
@@ -319,9 +339,13 @@ class OpenRouterClient:
                             "confidence": {"type": "number", "minimum": 0.0, "maximum": 1.0},
                             "reasoning": {"type": "string"},
                             "suggested_role": {"type": ["string", "null"], "enum": ["visitor", "fan", None]},
+                            "rejection_category": {
+                                "type": ["string", "null"],
+                                "enum": [c.value for c in RejectionCategory] + [None],
+                            },
                             "red_flags": {"type": "array", "items": {"type": "string"}},
                         },
-                        "required": ["recommendation", "confidence", "reasoning", "suggested_role", "red_flags"],
+                        "required": ["recommendation", "confidence", "reasoning", "suggested_role", "rejection_category", "red_flags"],
                         "additionalProperties": False,
                     },
                 },

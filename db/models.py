@@ -54,11 +54,19 @@ class QuestionAnswer(BaseModel):
     word_count: int
 
 
+class RejectionCategory(str, Enum):
+    MISOGYNY = "misogyny"
+    RACISM = "racism"
+    VIOLENCE = "violence"  # death threats, violent hostility
+    OTHER = "other"
+
+
 class LLMAnalysis(BaseModel):
     recommendation: str          # "accept" | "reject"
     confidence: float             # 0.0 – 1.0
     reasoning: str
     suggested_role: Optional[str] = None   # "visitor" | "fan" | null
+    rejection_category: Optional[RejectionCategory] = None  # set only on reject
     red_flags: List[str] = Field(default_factory=list)
     raw_response: str = ""        
 
@@ -103,6 +111,9 @@ class GuildConfig(BaseModel):
     pena_role_ids: List[str] = Field(default_factory=list)  ### extra roles granted on top of fan_role
     fast_track_enabled: bool = True
     mod_ping_failures_only: bool = False
+    severe_ping_categories: List[str] = Field(
+        default_factory=lambda: ["misogyny", "racism", "violence"]
+    )  # AI rejection categories that ping mods
     min_account_age_days: int = 0
     auto_mode: bool = False
     auto_confidence_threshold: float = 0.75

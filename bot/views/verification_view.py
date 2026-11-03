@@ -40,8 +40,13 @@ class VerificationView(discord.ui.View):
         verification_service: VerificationService,
         review_service: ReviewService,
         openrouter_client: OpenRouterClient,
+        include_pena: bool = True,
     ) -> None:
         super().__init__(timeout=None)
+        # The startup-registered view keeps every button so clicks on any posted
+        # message still route; only the posted message omits Peña when disabled.
+        if not include_pena:
+            self.remove_item(self.pena_button)
         self._guild_config_repo = guild_config_repo
         self._verification_repo = verification_repo
         self._verification_service = verification_service

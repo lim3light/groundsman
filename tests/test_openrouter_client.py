@@ -1,4 +1,34 @@
-from ai.openrouter_client import _apply_extra_context
+import json
+
+from ai.openrouter_client import _apply_extra_context, _parse_and_validate
+from db.models import RejectionCategory
+
+
+def _raw(**overrides) -> str:
+    data = {
+        "recommendation": "reject",
+        "confidence": 0.9,
+        "reasoning": "r",
+        "suggested_role": None,
+        "rejection_category": "racism",
+        "red_flags": [],
+    }
+    data.update(overrides)
+    return json.dumps(data)
+
+
+def test_reject_keeps_valid_category():
+    assert _parse_and_validate(_raw()).rejection_category == RejectionCategory.RACISM
+
+
+def test_reject_with_unknown_or_missing_category_falls_back_to_other():
+    assert _parse_and_validate(_raw(rejection_category="homophobia")).rejection_category == RejectionCategory.OTHER
+    assert _parse_and_validate(_raw(rejection_category=None)).rejection_category == RejectionCategory.OTHER
+
+
+def test_accept_never_carries_a_category():
+    analysis = _parse_and_validate(_raw(recommendation="accept", rejection_category="violence"))
+    assert analysis.rejection_category is None
 
 
 def test_no_extra_context_returns_prompt_unchanged():

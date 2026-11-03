@@ -139,6 +139,14 @@ def _mod_ping(config: GuildConfig) -> str:
     return " ".join(f"<@&{rid}>" for rid in config.mod_role_ids)
 
 
+def _severe_category(analysis: LLMAnalysis, config: GuildConfig) -> Optional[str]:
+    """Returns the rejection category if it's one this guild pings mods for, else None."""
+    if analysis.recommendation != "reject" or analysis.rejection_category is None:
+        return None
+    category = analysis.rejection_category.value
+    return category if category in config.severe_ping_categories else None
+
+
 def _llm_result_embed(analysis: LLMAnalysis) -> discord.Embed:
     colour = (
         discord.Colour.green()
@@ -156,6 +164,12 @@ def _llm_result_embed(analysis: LLMAnalysis) -> discord.Embed:
         embed.add_field(
             name="Suggested Role",
             value=analysis.suggested_role.capitalize(),
+            inline=True,
+        )
+    if analysis.rejection_category:
+        embed.add_field(
+            name="Rejection Category",
+            value=analysis.rejection_category.value.capitalize(),
             inline=True,
         )
     embed.add_field(
@@ -234,8 +248,9 @@ def _log_embed(
             name="AI Summary",
             value=(
                 f"Recommendation: **{ai.recommendation}** "
-                f"({ai.confidence * 100:.0f}% confidence)\n"
-                f"{ai.reasoning[:200]}"
+                f"({ai.confidence * 100:.0f}% confidence)"
+                + (f" · Category: **{ai.rejection_category.value}**" if ai.rejection_category else "")
+                + f"\n{ai.reasoning[:200]}"
             ),
             inline=False,
         )
@@ -732,7 +747,10 @@ class ReviewService:
             return
  
         await self._verifications.set_llm_analysis(str(thread.id), analysis)
- 
+
+        severe = _severe_category(analysis, config)
+        severe_alert = f"\n🚨 **Flagged as {severe.upper()}**" if severe else ""
+
         if analysis.confidence < config.auto_confidence_threshold:
             log.info(
                 "Auto-mode: confidence %.2f below threshold %.2f — deferring to mods. thread=%s",
@@ -747,6 +765,7 @@ class ReviewService:
                     f"🤖 **Auto-moderation:** Confidence **{analysis.confidence * 100:.0f}%** "
                     f"is below the **{config.auto_confidence_threshold * 100:.0f}%** threshold — "
                     f"manual review required."
+                    + severe_alert
                     + (f"\n{ping}" if ping else "")
                 ),
                 embed=embed,
@@ -778,6 +797,15 @@ class ReviewService:
             analysis.confidence,
         )
  
+        # A mod may have decided while the LLM was running — never override a human.
+        current = await self._verifications.get_by_thread(str(thread.id))
+        if current is None or current.status != VerificationStatus.PENDING:
+            log.info(
+                "Auto-mode: thread=%s already %s — skipping auto-finalize",
+                thread.id, current.status.value if current else "missing",
+            )
+            return
+
         # We need a sentinel Member for reviewed_by — use the bot itself
         bot_member = guild.get_member(guild.me.id)
         if bot_member is None:
@@ -795,10 +823,13 @@ class ReviewService:
         )
  
         label = "✅ ACCEPTED" if status == VerificationStatus.ACCEPTED else "❌ REJECTED"
+        ping = _mod_ping(config) if severe else ""
         await thread.send(
             f"🤖 **Auto-moderation:** {label} "
             f"(confidence: {analysis.confidence * 100:.0f}%)\n"
             f"*Reasoning: {analysis.reasoning[:300]}*"
+            + severe_alert
+            + (f"\n{ping}" if ping else "")
         )
 
 

@@ -114,7 +114,7 @@ After inviting the bot and starting it:
 
 **4. Set mod roles to ping**
 ```
-/configure mod_roles role1: @Moderators role2: @Admins
+/configure ping_mod_roles role1: @Moderators role2: @Admins
 ```
 
 **5. Post the verification message**
@@ -144,9 +144,9 @@ Sets which Discord roles are assigned on each verification outcome.
 Up to 5 roles stripped from the user on any finalization (accept or reject). Typically used for a holding "Unverified" role assigned on join.
 
 ```
-/configure mod_roles [role1..role5]
+/configure ping_mod_roles [role1..role5] [ping_on_failures_only] [misogyny] [racism] [violence] [other]
 ```
-Roles pinged on new review thread creation and on content filter flags.
+Roles pinged on new review thread creation and on content filter flags. The category toggles choose which AI rejection categories ping mods in auto-mode (default: misogyny, racism, violence); omitted options keep their current value.
 
 ### Channels
 
