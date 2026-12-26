@@ -1,6 +1,6 @@
 import json
 
-from ai.openrouter_client import _apply_extra_context, _parse_and_validate
+from ai.openrouter_client import OpenRouterClient, _apply_extra_context, _parse_and_validate
 from db.models import RejectionCategory
 
 
@@ -48,3 +48,16 @@ def test_extra_context_appended_after_base_prompt():
 def test_extra_context_does_not_claim_to_override_hard_rules():
     result = _apply_extra_context("BASE", "some fact")
     assert "does not override the hard rules" in result
+
+
+def test_pick_key_survives_key_list_shrinking():
+    """Regression: 5 keys cut to 3 while the counter pointed at the 5th raised IndexError."""
+    client = OpenRouterClient.__new__(OpenRouterClient)
+    client._counters = {}
+    five = ["k1", "k2", "k3", "k4", "k5"]
+    for _ in range(4):
+        client._pick_key("g", five)
+
+    picked = [client._pick_key("g", five[:3])[0] for _ in range(3)]
+
+    assert sorted(picked) == ["k1", "k2", "k3"]

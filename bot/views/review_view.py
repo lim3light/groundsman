@@ -306,18 +306,21 @@ class ReviewView(discord.ui.View):
     ) -> None:
         await interaction.response.defer(thinking=True)
 
+        # self._config dates from when the thread was opened — models/keys may have changed
+        config = await self._review_service.current_config(self._verification.guild_id)
+
         image_urls = [u for u in [self._verification.avatar_url, self._verification.banner_url] if u]
         try:
             analysis = await self._openrouter.analyze_verification(
                 verification_type=self._verification.verification_type,
                 answers=self._verification.answers,
                 guild_id=self._verification.guild_id,
-                guild_keys=self._config.openrouter_keys,
+                guild_keys=config.openrouter_keys,
                 image_urls=image_urls or None,
                 clan_tag=self._verification.clan_tag,
-                model=self._config.openrouter_model,
-                vision_model=self._config.openrouter_vision_model,
-                extra_context=self._config.extra_context,
+                model=config.openrouter_model,
+                vision_model=config.openrouter_vision_model,
+                extra_context=config.extra_context,
             )
 
         except RuntimeError as exc:
@@ -336,7 +339,7 @@ class ReviewView(discord.ui.View):
             verification=self._verification,
             ai_recommendation=analysis.recommendation,
             review_service=self._review_service,
-            config=self._config,
+            config=config,
         )
 
         await self._review_service.post_llm_result(

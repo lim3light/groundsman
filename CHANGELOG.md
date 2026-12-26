@@ -10,6 +10,12 @@ All notable changes to the Verification Bot will be documented here.
 
 Use this section for every merge or local change worth remembering; roll entries into a versioned block when you tag a release.
 
+### 2026-12-27
+- Fixed a crash in `OpenRouterClient._pick_key()` (`ai/openrouter_client.py`) when a guild's key list gets shorter. The round-robin counter lives in memory and could point past the end of the new list (5 keys cut to 3 while it pointed at the 5th), raising `IndexError` before the request was sent. The counter is now wrapped to the current list length when read.
+- Auto-mode no longer fails silently. It runs as a background task nobody awaits, so the crash above never reached `bot.log` and mods weren't told. New `ReviewService._run_auto_mode()` wraps `_try_auto_finalize()`: any unexpected error is logged with a traceback, and the thread gets a "please review manually" message with the mod ping. The task is also held in `ReviewService._auto_tasks`, so it can't be garbage-collected midway (`post_flag_log`'s tasks still have that risk).
+- Auto-mode and the "AI Analyze" button now read the guild config from MongoDB when they run (`ReviewService.current_config()`) instead of using the copy taken when the user clicked Verify. Previously, existing review threads kept calling the old model and keys after `/configure ai_models` / `/configure openrouter_keys`. If auto-mode was turned off while a form was open, that submission now goes to manual review. Considered a 60s TTL cache instead and decided against it: long-lived views would still hold their old copy, and `/configure` saves the whole config back, so a cached read could overwrite newer values.
+- Changed the default text model (`OPENROUTER_MODEL` in `config.py`) from `meta-llama/llama-3.1-8b-instruct:free`, which is no longer listed on OpenRouter, to `z-ai/glm-5.3:free`. Updated `env.example`, the README and the `/configure ai_models` hint to match.
+
 ### 2026-11-04
 - Removed `embed.set_author(name=member.mention)` from `_welcome_embed()` (`services/review_service.py`). Discord doesn't parse mentions in an embed's author field, so it rendered the raw `<@user_id>` above the title. The user is still pinged by the message `content` and named via the description's `member.mention` (descriptions do render mentions).
 

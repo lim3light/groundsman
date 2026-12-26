@@ -12,7 +12,7 @@ Responsibilities:
 
 import asyncio
 from datetime import datetime
-from typing import List, Optional
+from typing import List, Optional, Set
 
 import discord
 
@@ -456,6 +456,13 @@ class ReviewService:
         self._verifications = verification_repo
         self._configs = guild_config_repo
         self._openrouter = openrouter_client
+        # strong references — asyncio only keeps weak ones to running tasks
+        self._auto_tasks: Set[asyncio.Task] = set()
+
+    async def current_config(self, guild_id: str) -> GuildConfig:
+        """Fresh config, for long-lived callers whose own copy may be outdated."""
+        return await self._configs.get(guild_id)
+
     # ── Thread creation ───────────────────────────────────────────────────
     
     async def create_review_thread(
@@ -686,11 +693,11 @@ class ReviewService:
         )
 
         if config.auto_mode:
-            asyncio.create_task(
-                self._try_auto_finalize(
-                    guild, thread, verification, config, self._openrouter
-                )
+            task = asyncio.create_task(
+                self._run_auto_mode(guild, thread, verification, config)
             )
+            self._auto_tasks.add(task)
+            task.add_done_callback(self._auto_tasks.discard)
 
         return thread
 
@@ -709,6 +716,37 @@ class ReviewService:
 
 
     ######################### Auto mode ---- method
+
+    async def _run_auto_mode(
+        self,
+        guild: discord.Guild,
+        thread: discord.Thread,
+        verification: Verification,
+        config: GuildConfig,
+    ) -> None:
+        """
+        Background entry point for auto-mode. Nothing awaits this task, so any
+        unexpected error is logged and surfaced to mods here.
+        """
+        try:
+            # `config` was read when the user opened the form — settings may have changed since
+            config = await self.current_config(verification.guild_id)
+            if not config.auto_mode:
+                log.info("Auto-mode turned off since submission began: thread=%s", thread.id)
+                return
+            await self._try_auto_finalize(
+                guild, thread, verification, config, self._openrouter
+            )
+        except Exception:
+            log.exception("Auto-mode crashed: thread=%s user=%s", thread.id, verification.user_id)
+            ping = _mod_ping(config)
+            try:
+                await thread.send(
+                    "⚠️ **Auto-moderation:** hit an unexpected error — please review manually."
+                    + (f"\n{ping}" if ping else "")
+                )
+            except discord.HTTPException as exc:
+                log.error("Could not post auto-mode failure notice in thread %s: %s", thread.id, exc)
 
     async def _try_auto_finalize(
         self,

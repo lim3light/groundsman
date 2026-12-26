@@ -98,7 +98,7 @@ Button click
 - **Role assignment order matters.** `_assign_role` strips holding roles first, then strips stale outcome roles (visitor/fan/rejected that aren't the one being granted), then adds the new role. This enables clean overrides (e.g. AI accepted as visitor, mod overrides to fan).
 - **`final_role_type` must always be set after resolution.** On rejection it is `VerificationType.REJECTED`. Fast-track relies on `final_role_type` being non-`None` to trigger.
 - **`RESUBMISSION_REQUESTED` status clears `final_role_type`** to prevent fast-track from reapplying a stale rejection on the user's next submission.
-- **`asyncio.create_task` without retention** (used in `_try_auto_finalize` and `post_flag_log`) is a GC cancellation risk under load — known issue, not yet fixed.
+- **`asyncio.create_task` without retention** (used for `post_flag_log`) is a GC cancellation risk under load — known issue, not yet fixed.
 
 ---
 

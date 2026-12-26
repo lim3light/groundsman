@@ -570,7 +570,7 @@ class SetupCog(commands.Cog, name="Setup"):
     )
     @is_owner_or_admin()
     @app_commands.describe(
-        text_model="Model used for text-only analysis (e.g. meta-llama/llama-3.1-8b-instruct:free)",
+        text_model="Model used for text-only analysis (e.g. z-ai/glm-5.3:free)",
         vision_model="Model used when avatar/banner images are analyzed",
         reset="If True, clears both overrides and reverts to the bot default models",
     )

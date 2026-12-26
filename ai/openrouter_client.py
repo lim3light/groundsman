@@ -278,7 +278,8 @@ class OpenRouterClient:
         """Round-robin across guild keys; fall back to env key. Returns (key, label)."""
         if not guild_keys:
             return settings.OPENROUTER_API_KEY, "env"
-        idx = self._counters.get(guild_id, 0)
+        # wrap on read: the key list may have shrunk since the counter was stored
+        idx = self._counters.get(guild_id, 0) % len(guild_keys)
         self._counters[guild_id] = (idx + 1) % len(guild_keys)
         return guild_keys[idx], f"guild_key_{idx + 1}"
 

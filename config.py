@@ -33,7 +33,7 @@ class Settings(BaseSettings):
             "openrouter_api_key",
         ),
     )
-    OPENROUTER_MODEL: str = "meta-llama/llama-3.1-8b-instruct:free"
+    OPENROUTER_MODEL: str = "z-ai/glm-5.3:free"
     OPENROUTER_VISION_MODEL: str = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"
     OPENROUTER_BASE_URL: str = "https://openrouter.ai/api/v1"
     OPENROUTER_TIMEOUT: int = 120  # seconds

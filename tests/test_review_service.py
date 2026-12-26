@@ -367,3 +367,85 @@ async def test_auto_finalize_skips_when_mod_decided_during_llm_call(review_servi
 async def test_auto_finalize_acts_when_still_pending(review_service, repo, guild_config):
     finalize = await _run_auto_finalize(review_service, repo, guild_config, VerificationStatus.PENDING)
     finalize.assert_awaited_once()
+
+
+def _auto_thread():
+    thread = MagicMock(spec=discord.Thread)
+    thread.id = 999
+    thread.send = AsyncMock()
+    return thread
+
+
+async def test_auto_mode_crash_alerts_mods(review_service, guild_config):
+    guild_config.auto_mode = True
+    guild_config.mod_role_ids = ["55"]
+    review_service._configs.get = AsyncMock(return_value=guild_config)
+    review_service._try_auto_finalize = AsyncMock(side_effect=IndexError("boom"))
+    thread = _auto_thread()
+
+    await review_service._run_auto_mode(make_guild(), thread, make_verification(), guild_config)
+
+    message = thread.send.await_args.args[0]
+    assert "review manually" in message
+    assert "<@&55>" in message
+
+
+async def test_auto_mode_uses_fresh_config(review_service, guild_config):
+    guild_config.auto_mode = True
+    fresh = guild_config.model_copy(update={"openrouter_model": "new/model"})
+    review_service._configs.get = AsyncMock(return_value=fresh)
+    review_service._try_auto_finalize = AsyncMock()
+
+    await review_service._run_auto_mode(
+        make_guild(), _auto_thread(), make_verification(), guild_config
+    )
+
+    assert review_service._try_auto_finalize.await_args.args[3] is fresh
+
+
+async def test_auto_mode_skips_when_turned_off_since_form_opened(review_service, guild_config):
+    guild_config.auto_mode = True
+    fresh = guild_config.model_copy(update={"auto_mode": False})
+    review_service._configs.get = AsyncMock(return_value=fresh)
+    review_service._try_auto_finalize = AsyncMock()
+
+    await review_service._run_auto_mode(
+        make_guild(), _auto_thread(), make_verification(), guild_config
+    )
+
+    review_service._try_auto_finalize.assert_not_awaited()
+
+
+async def test_ai_analyze_button_uses_fresh_config(guild_config):
+    from bot.views.review_view import ReviewView
+    from db.models import LLMAnalysis
+
+    fresh = guild_config.model_copy(
+        update={"openrouter_model": "new/model", "openrouter_keys": ["new-key"]}
+    )
+    service = MagicMock()
+    service.current_config = AsyncMock(return_value=fresh)
+    service.post_llm_result = AsyncMock()
+    llm = MagicMock()
+    llm.analyze_verification = AsyncMock(
+        return_value=LLMAnalysis(recommendation="accept", confidence=0.9, reasoning="ok")
+    )
+    repo = MagicMock()
+    repo.set_llm_analysis = AsyncMock()
+    view = ReviewView(
+        verification=make_verification(),
+        review_service=service,
+        openrouter_client=llm,
+        verification_repo=repo,
+        config=guild_config,
+        verification_service=MagicMock(),
+    )
+    interaction = MagicMock()
+    interaction.response.defer = AsyncMock()
+    interaction.followup.send = AsyncMock()
+
+    await view.ai_analyze_btn.callback(interaction)
+
+    kwargs = llm.analyze_verification.await_args.kwargs
+    assert kwargs["model"] == "new/model"
+    assert kwargs["guild_keys"] == ["new-key"]

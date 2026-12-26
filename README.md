@@ -78,7 +78,7 @@ volumes:
 | `MONGO_URI` | ✅ | `mongodb://localhost:27017` | Atlas URI or local |
 | `MONGO_DB_NAME` | | `verificationbot` | |
 | `OPENROUTER_API_KEY` | ✅ | — | Fallback key; guild keys override per-request |
-| `OPENROUTER_MODEL` | | `meta-llama/llama-3.1-8b-instruct:free` | Any OpenRouter model string |
+| `OPENROUTER_MODEL` | | `z-ai/glm-5.3:free` | Any OpenRouter model string |
 | `OPENROUTER_VISION_MODEL` | | `qwen/qwen-2-vl-7b-instruct:free` | Used instead of `OPENROUTER_MODEL` when analyzing avatar/banner images |
 | `OPENROUTER_TIMEOUT` | | `30` | Seconds |
 | `GUILD_ID` | | — | Set for instant guild-scoped slash command sync during dev |
