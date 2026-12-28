@@ -320,6 +320,7 @@ class ReviewView(discord.ui.View):
                 clan_tag=self._verification.clan_tag,
                 model=config.openrouter_model,
                 vision_model=config.openrouter_vision_model,
+                backup_model=config.openrouter_backup_model,
                 extra_context=config.extra_context,
             )
 

@@ -772,13 +772,14 @@ class ReviewService:
                 clan_tag=verification.clan_tag,
                 model=config.openrouter_model,
                 vision_model=config.openrouter_vision_model,
+                backup_model=config.openrouter_backup_model,
                 extra_context=config.extra_context,
             )
         except RuntimeError as exc:
             log.warning("Auto-mode LLM call failed, falling back to manual: %s", exc)
             ping = _mod_ping(config)
             await thread.send(
-                f"⚠️ **Auto-moderation:** AI analysis failed — please review manually."
+                f"⚠️ **Auto-moderation:** AI analysis failed: {exc}\nPlease review manually."
                 + (f"\n{ping}" if ping else "")
             )
             return

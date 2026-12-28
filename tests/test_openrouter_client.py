@@ -1,7 +1,13 @@
+import asyncio
 import json
+from unittest.mock import AsyncMock
+
+import httpx
+import pytest
 
 from ai.openrouter_client import OpenRouterClient, _apply_extra_context, _parse_and_validate
-from db.models import RejectionCategory
+from config import settings
+from db.models import RejectionCategory, VerificationType
 
 
 def _raw(**overrides) -> str:
@@ -61,3 +67,57 @@ def test_pick_key_survives_key_list_shrinking():
     picked = [client._pick_key("g", five[:3])[0] for _ in range(3)]
 
     assert sorted(picked) == ["k1", "k2", "k3"]
+
+
+def _client_returning(monkeypatch, *responses):
+    """Client with a faked HTTP layer; returns (client, list of models requested)."""
+    monkeypatch.setattr("ai.openrouter_client.asyncio.sleep", AsyncMock())
+    models, queue = [], list(responses)
+
+    async def post(url, json, headers):
+        models.append(json["model"])
+        status, body = queue.pop(0)
+        return httpx.Response(status, json=body, request=httpx.Request("POST", "https://x"))
+
+    client = OpenRouterClient.__new__(OpenRouterClient)
+    client._counters = {}
+    client._http = type("Http", (), {"post": staticmethod(post)})()
+    return client, models
+
+
+OVERLOADED = (429, {"error": {"message": "Provider returned error",
+                              "metadata": {"raw": "temporarily rate-limited upstream"}}})
+
+
+def test_rate_limit_switches_to_backup_model(monkeypatch):
+    client, models = _client_returning(
+        monkeypatch, OVERLOADED, (200, {"choices": [{"message": {"content": _raw()}}]}))
+
+    analysis = asyncio.run(client.analyze_verification(VerificationType.FAN, [], model="primary"))
+
+    assert analysis.recommendation == "reject"
+    assert models == ["primary", settings.OPENROUTER_BACKUP_MODEL]
+
+
+def test_guild_backup_model_overrides_default(monkeypatch):
+    client, models = _client_returning(
+        monkeypatch, OVERLOADED, (200, {"choices": [{"message": {"content": _raw()}}]}))
+
+    asyncio.run(client.analyze_verification(
+        VerificationType.FAN, [], model="primary", backup_model="guild/backup"))
+
+    assert models == ["primary", "guild/backup"]
+
+
+def test_exhausted_rate_limit_shows_actual_error(monkeypatch):
+    client, _ = _client_returning(monkeypatch, *[OVERLOADED] * settings.OPENROUTER_MAX_ATTEMPTS)
+
+    with pytest.raises(RuntimeError, match="temporarily rate-limited upstream"):
+        asyncio.run(client.analyze_verification(VerificationType.FAN, [], model="primary"))
+
+
+def test_http_error_shows_actual_error(monkeypatch):
+    client, _ = _client_returning(monkeypatch, (401, {"error": {"message": "User not found.", "code": 401}}))
+
+    with pytest.raises(RuntimeError, match="primary: User not found."):
+        asyncio.run(client.analyze_verification(VerificationType.FAN, [], model="primary"))

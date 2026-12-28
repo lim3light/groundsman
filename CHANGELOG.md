@@ -10,6 +10,10 @@ All notable changes to the Verification Bot will be documented here.
 
 Use this section for every merge or local change worth remembering; roll entries into a versioned block when you tag a release.
 
+### 2026-12-28
+- When OpenRouter returns a 429, `OpenRouterClient.analyze_verification()` now switches to a backup model for the remaining attempts. The free GLM model was overloaded at its provider, so rotating keys couldn't help. Set it per guild with `/configure ai_models backup_model` (shown in `/configure view`), or bot-wide with `OPENROUTER_BACKUP_MODEL` (default `nvidia/nemotron-3.5-super-vl:free`).
+- When OpenRouter returns an error, the review thread and "AI Analyze" now show the model and OpenRouter's own error text instead of a status code or "unreadable response". The log includes the 429 response body and which model answered.
+
 ### 2026-12-27
 - Fixed a crash in `OpenRouterClient._pick_key()` (`ai/openrouter_client.py`) when a guild's key list gets shorter. The round-robin counter lives in memory and could point past the end of the new list (5 keys cut to 3 while it pointed at the 5th), raising `IndexError` before the request was sent. The counter is now wrapped to the current list length when read.
 - Auto-mode no longer fails silently. It runs as a background task nobody awaits, so the crash above never reached `bot.log` and mods weren't told. New `ReviewService._run_auto_mode()` wraps `_try_auto_finalize()`: any unexpected error is logged with a traceback, and the thread gets a "please review manually" message with the mod ping. The task is also held in `ReviewService._auto_tasks`, so it can't be garbage-collected midway (`post_flag_log`'s tasks still have that risk).

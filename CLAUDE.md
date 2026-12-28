@@ -50,7 +50,7 @@ The bot is layered: **Discord layer → Services → AI / DB**. All layers are w
 
 ### AI Layer (`ai/openrouter_client.py`)
 
-`OpenRouterClient.analyze_verification()` enforces a JSON schema via `response_format.json_schema` at the API level (no markdown stripping needed). Retries up to `OPENROUTER_MAX_ATTEMPTS` on 429 or parse failure, rotating guild keys round-robin. Raises `RuntimeError` on exhaustion — callers always fall back to manual review.
+`OpenRouterClient.analyze_verification()` enforces a JSON schema via `response_format.json_schema` at the API level (no markdown stripping needed). Retries up to `OPENROUTER_MAX_ATTEMPTS` on 429 or parse failure, rotating guild keys round-robin; after a 429 the remaining attempts use the guild's `openrouter_backup_model` (else `settings.OPENROUTER_BACKUP_MODEL`). Raises `RuntimeError` on exhaustion — callers always fall back to manual review.
 
 Two system prompts: `SYSTEM_PROMPT_FAN` (Barcelona/Atletico hard-reject, dual-club loyalty rule, gibberish rule, image rules) and `SYSTEM_PROMPT_VISITOR` (gibberish only, no loyalty rule, image rules). Optional `image_urls` (avatar/banner) switch the request to multimodal content and `settings.OPENROUTER_VISION_MODEL` instead of `settings.OPENROUTER_MODEL`. Optional `clan_tag` is appended to the user prompt. Rival-club imagery rules differ by path: FAN hard-rejects on Barcelona/Atletico imagery, VISITOR only flags and lowers confidence.
 

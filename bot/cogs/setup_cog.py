@@ -111,7 +111,8 @@ def _build_config_pages(
             f"Fast-track: **{fast_track_status}**\n"
             f"OpenRouter Keys: **{len(config.openrouter_keys)}** configured\n"
             f"Text Model: `{config.openrouter_model or 'bot default'}`\n"
-            f"Vision Model: `{config.openrouter_vision_model or 'bot default'}`"
+            f"Vision Model: `{config.openrouter_vision_model or 'bot default'}`\n"
+            f"Backup Model: `{config.openrouter_backup_model or 'bot default'}`"
         ),
         inline=False,
     )
@@ -572,13 +573,15 @@ class SetupCog(commands.Cog, name="Setup"):
     @app_commands.describe(
         text_model="Model used for text-only analysis (e.g. z-ai/glm-5.3:free)",
         vision_model="Model used when avatar/banner images are analyzed",
-        reset="If True, clears both overrides and reverts to the bot default models",
+        backup_model="Model used when the main one is rate limited. Pick one that accepts images",
+        reset="If True, clears all overrides and reverts to the bot default models",
     )
     async def configure_ai_models(
         self,
         interaction: discord.Interaction,
         text_model: Optional[str] = None,
         vision_model: Optional[str] = None,
+        backup_model: Optional[str] = None,
         reset: bool = False,
     ) -> None:
         await interaction.response.defer()
@@ -588,21 +591,26 @@ class SetupCog(commands.Cog, name="Setup"):
         if reset:
             config.openrouter_model = None
             config.openrouter_vision_model = None
+            config.openrouter_backup_model = None
         else:
             if text_model:
                 config.openrouter_model = text_model
             if vision_model:
                 config.openrouter_vision_model = vision_model
+            if backup_model:
+                config.openrouter_backup_model = backup_model
 
         await self.bot.guild_config_repo.upsert(config)
 
         await interaction.followup.send(
             f"Text model: `{config.openrouter_model or 'bot default'}`\n"
-            f"Vision model: `{config.openrouter_vision_model or 'bot default'}`",
+            f"Vision model: `{config.openrouter_vision_model or 'bot default'}`\n"
+            f"Backup model: `{config.openrouter_backup_model or 'bot default'}`",
         )
         log.info(
-            "OpenRouter models updated: guild=%s text=%s vision=%s",
+            "OpenRouter models updated: guild=%s text=%s vision=%s backup=%s",
             interaction.guild.id, config.openrouter_model, config.openrouter_vision_model,
+            config.openrouter_backup_model,
         )
 
 

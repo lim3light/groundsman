@@ -260,6 +260,16 @@ def _parse_and_validate(raw: str) -> LLMAnalysis:
     )
 
 
+def _error_detail(response: httpx.Response) -> str:
+    """OpenRouter's own error text, preferring the upstream provider's message."""
+    try:
+        error = response.json()["error"]
+        detail = (error.get("metadata") or {}).get("raw") or error["message"]
+    except (ValueError, KeyError, TypeError, AttributeError):
+        detail = response.text
+    return str(detail)[:300]
+
+
 class OpenRouterClient:
     def __init__(self) -> None:
         self._http = httpx.AsyncClient(
@@ -294,14 +304,16 @@ class OpenRouterClient:
         clan_tag: Optional[str] = None,
         model: Optional[str] = None,
         vision_model: Optional[str] = None,
+        backup_model: Optional[str] = None,
         extra_context: Optional[str] = None,
     ) -> LLMAnalysis:
         """
         Send verification answers to the LLM and return a structured analysis.
-        Retries transient/parse failures (rotating keys); fails fast on
+        Retries transient/parse failures (rotating keys), switching to
+        the backup model after a 429; fails fast on
         timeout/connection errors. Raises RuntimeError when exhausted.
         When image_urls are provided, uses the vision model with multimodal content.
-        `model`/`vision_model` override the env defaults (per-guild config).
+        `model`/`vision_model`/`backup_model` override the env defaults (per-guild config).
         `extra_context` is per-guild free text (GuildConfig.extra_context) appended
         to the system prompt — used to fill in knowledge the model's training
         cutoff predates (transfers, recent events, etc).
@@ -354,13 +366,15 @@ class OpenRouterClient:
         }
 
         last_error: str = "unknown error"
+        rate_limited = False
+        backup_model = backup_model or settings.OPENROUTER_BACKUP_MODEL
         max_attempts = settings.OPENROUTER_MAX_ATTEMPTS
 
         for attempt in range(1, max_attempts + 1):
             key, key_label = self._pick_key(guild_id, guild_keys or [])
             log.debug(
                 "Calling OpenRouter: model=%s type=%s guild=%s key=%s attempt=%d/%d images=%d",
-                model, verification_type.value, guild_id,
+                payload["model"], verification_type.value, guild_id,
                 key_label, attempt, max_attempts, len(image_urls) if image_urls else 0,
             )
 
@@ -380,17 +394,21 @@ class OpenRouterClient:
                 log.error("OpenRouter request error: %s", exc)
                 raise RuntimeError("Could not reach AI service. Please use manual review.")
 
-            if response.status_code == 429:
-                last_error = "rate limited (429)"
-                log.warning("Rate limited on key=%s (attempt %d/%d), rotating",
-                            key_label, attempt, max_attempts)
+            rate_limited = response.status_code == 429
+            if rate_limited:
+                last_error = f"{payload['model']}: {_error_detail(response)}"
+                log.warning("Rate limited on model=%s key=%s (attempt %d/%d), next model=%s: %s",
+                            payload["model"], key_label, attempt, max_attempts,
+                            backup_model, response.text[:500])
+                # Free models share one provider pool, so another key alone rarely helps
+                payload["model"] = backup_model
                 await asyncio.sleep(0.5 * attempt)
                 continue
             try:
                 response.raise_for_status()
             except httpx.HTTPStatusError as exc:
                 log.error("OpenRouter HTTP error: %s", exc.response.text)
-                raise RuntimeError(f"AI service returned an error ({exc.response.status_code}).")
+                raise RuntimeError(f"`{payload['model']}: {_error_detail(exc.response)}`")
 
             data = response.json()
             if "choices" not in data:
@@ -414,11 +432,13 @@ class OpenRouterClient:
                             attempt, max_attempts, exc, raw_content)
                 continue
 
-            log.info("LLM analysis complete: recommendation=%s confidence=%.2f (attempt %d)",
-                     analysis.recommendation, analysis.confidence, attempt)
+            log.info("LLM analysis complete: model=%s recommendation=%s confidence=%.2f (attempt %d)",
+                     payload["model"], analysis.recommendation, analysis.confidence, attempt)
             return analysis
 
         log.error("OpenRouter exhausted %d attempts: %s", max_attempts, last_error)
+        if rate_limited:
+            raise RuntimeError(f"`{last_error}`")
         raise RuntimeError("AI returned an unreadable response. Please use manual review.")
 
 
