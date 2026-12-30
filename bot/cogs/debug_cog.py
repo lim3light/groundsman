@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import re
+from itertools import cycle
 from pathlib import Path
 from typing import TYPE_CHECKING, List, Optional
 
@@ -9,7 +10,9 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from db.models import VerificationType
 from owner_control import is_owner
+from utils import dry_run_presets as presets
 from utils.features import AVATAR_BANNER_ANALYSIS
 from utils.logger import get_logger
 
@@ -187,6 +190,70 @@ class DebugCog(commands.Cog, name="Debug"):
             ephemeral=True,
         )
         log.info("Beta feature '%s' set to %s for guild=%s", key, enabled, guild_id)
+
+    @debug_group.command(name="dry_run", description="Submit preset answers as yourself. Real submission: roles, messages and pings happen")
+    @is_owner()
+    @app_commands.describe(flow="Which form to submit", answers="Which preset answers to submit")
+    @app_commands.choices(
+        flow=[
+            app_commands.Choice(name="Madridista", value="fan"),
+            app_commands.Choice(name="Madridista + other club", value="other_club"),
+            app_commands.Choice(name="Visitor", value="visitor"),
+        ],
+        answers=[
+            app_commands.Choice(name="Should be accepted", value="accept"),
+            app_commands.Choice(name="Should be rejected", value="reject"),
+            app_commands.Choice(name="Should trip the content filter", value="filter"),
+        ],
+    )
+    async def dry_run(
+        self,
+        interaction: discord.Interaction,
+        flow: app_commands.Choice[str],
+        answers: app_commands.Choice[str],
+    ) -> None:
+        """Fills in the real form and submits it; everything after that is the normal flow."""
+        from bot.modals.verification_modal import VerificationModal
+        from bot.views.fan_pre_check_view import DualTeamModal
+
+        config = await self.bot.guild_config_repo.get(str(interaction.guild.id))
+        is_visitor = flow.value == "visitor"
+        questions = config.visitor_questions if is_visitor else config.fan_questions
+        if not questions:
+            await interaction.response.send_message("No questions are set up for this form.", ephemeral=True)
+            return
+
+        outcome = "accept" if answers.value == "filter" else answers.value
+        texts = list((presets.VISITOR if is_visitor else presets.FAN)[outcome])
+        if answers.value == "filter":
+            texts[0] = presets.FILTER_ANSWER
+
+        deps = dict(
+            config=config,
+            verification_service=self.bot.verification_service,
+            review_service=self.bot.review_service,
+            review_view_factory=self.bot.make_verification_view()._make_review_view,
+            user_id=str(interaction.user.id),
+        )
+        if flow.value == "other_club":
+            modal = DualTeamModal(fan_questions=questions, **deps)
+            modal._team_input._value, modal._loyalty_input._value = presets.OTHER_CLUB[outcome]
+            inputs = modal._base_inputs
+        else:
+            modal = VerificationModal(
+                verification_type=VerificationType.VISITOR if is_visitor else VerificationType.FAN,
+                questions=questions, **deps,
+            )
+            inputs = modal._inputs
+        # _value is what Discord fills in on a real submit. cycle(): servers may have extra questions
+        for text_input, text in zip(inputs, cycle(texts)):
+            text_input._value = text
+
+        log.info("Dry run: flow=%s answers=%s by=%s", flow.value, answers.value, interaction.user.id)
+        try:
+            await modal.on_submit(interaction)
+        except Exception as exc:
+            await modal.on_error(interaction, exc)
 
 
 async def setup(bot: VerificationBot) -> None:

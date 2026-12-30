@@ -257,6 +257,7 @@ Requires `OWNER_ID` to be set in `.env`.
 ```
 /debug errors [count]     — Last N ERROR/CRITICAL log records (inline or as file)
 /debug download [lines]   — Download tail of bot.log as attachment
+/debug dry_run            — Submit preset answers as yourself through the real flow (roles, messages and pings are real)
 ```
 
 ---
