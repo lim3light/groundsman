@@ -193,7 +193,11 @@ class DebugCog(commands.Cog, name="Debug"):
 
     @debug_group.command(name="dry_run", description="Submit preset answers as yourself. Real submission: roles, messages and pings happen")
     @is_owner()
-    @app_commands.describe(flow="Which form to submit", answers="Which preset answers to submit")
+    @app_commands.describe(
+        flow="Which form to submit",
+        answers="Which preset answers to submit",
+        skip_fast_track="Ignore your previous result so the full flow runs (default True)",
+    )
     @app_commands.choices(
         flow=[
             app_commands.Choice(name="Madridista", value="fan"),
@@ -211,12 +215,16 @@ class DebugCog(commands.Cog, name="Debug"):
         interaction: discord.Interaction,
         flow: app_commands.Choice[str],
         answers: app_commands.Choice[str],
+        skip_fast_track: bool = True,
     ) -> None:
         """Fills in the real form and submits it; everything after that is the normal flow."""
         from bot.modals.verification_modal import VerificationModal
         from bot.views.fan_pre_check_view import DualTeamModal
 
         config = await self.bot.guild_config_repo.get(str(interaction.guild.id))
+        if skip_fast_track:
+            # Fast-track would reuse the last run's result and skip the AI. This copy is never saved
+            config = config.model_copy(update={"fast_track_enabled": False})
         is_visitor = flow.value == "visitor"
         questions = config.visitor_questions if is_visitor else config.fan_questions
         if not questions:
@@ -249,7 +257,8 @@ class DebugCog(commands.Cog, name="Debug"):
         for text_input, text in zip(inputs, cycle(texts)):
             text_input._value = text
 
-        log.info("Dry run: flow=%s answers=%s by=%s", flow.value, answers.value, interaction.user.id)
+        log.info("Dry run: flow=%s answers=%s skip_fast_track=%s by=%s",
+                 flow.value, answers.value, skip_fast_track, interaction.user.id)
         try:
             await modal.on_submit(interaction)
         except Exception as exc:

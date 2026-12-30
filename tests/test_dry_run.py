@@ -26,9 +26,9 @@ def env(guild_config):
     return SimpleNamespace(cog=DebugCog(bot), interaction=interaction, config=config, repo=repo, review=review)
 
 
-async def run(env, flow, answers):
+async def run(env, flow, answers, **options):
     await DebugCog.dry_run.callback(
-        env.cog, env.interaction, SimpleNamespace(value=flow), SimpleNamespace(value=answers))
+        env.cog, env.interaction, SimpleNamespace(value=flow), SimpleNamespace(value=answers), **options)
 
 
 @pytest.mark.parametrize("flow, count", [("fan", 4), ("other_club", 5), ("visitor", 3)])
@@ -56,3 +56,11 @@ async def test_works_when_server_has_more_questions_than_presets(env):
     await run(env, "fan", "accept")
 
     assert len(env.repo.create.call_args.args[0].answers) == 5
+
+
+@pytest.mark.parametrize("options, fast_track", [({}, False), ({"skip_fast_track": False}, True)])
+async def test_skip_fast_track_option(env, options, fast_track):
+    await run(env, "fan", "accept", **options)
+
+    assert env.review.create_review_thread.call_args.kwargs["config"].fast_track_enabled is fast_track
+    assert env.config.fast_track_enabled  # server setting untouched

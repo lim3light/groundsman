@@ -11,7 +11,7 @@ All notable changes to the Verification Bot will be documented here.
 Use this section for every merge or local change worth remembering; roll entries into a versioned block when you tag a release.
 
 ### 2026-12-31
-- New owner-only `/debug dry_run`: fills in one of the three real forms with preset answers (should be accepted, rejected, or trip the content filter; `utils/dry_run_presets.py`) and submits it as the person running it. It is a real submission: record, review thread, pings, AI, roles, and welcome/rejection messages all follow the server's settings, including auto-mode and fast-track. Only the button click (and its account-age check) is skipped.
+- New owner-only `/debug dry_run`: fills in one of the three real forms with preset answers (should be accepted, rejected, or trip the content filter; `utils/dry_run_presets.py`) and submits it as the person running it. It is a real submission: record, review thread, pings, AI, roles, and welcome/rejection messages all follow the server's settings, including auto-mode. `skip_fast_track` (default True) ignores fast-track for that run, since it would reuse the previous result and skip the AI. The button click (and its account-age check) is also skipped.
 - The backup model now also takes over on a 404, 502 or 503, not only a 429. `nvidia/nemotron-3.5-super-vl:free` started returning 404 when it went down at Nvidia, which sent submissions straight to manual review. The switch lasts for that submission only.
 - OpenRouter's error text (which can include provider account and function IDs) no longer appears in Discord. Review threads and "AI Analyze" show a short generic message, and the full error, model and key label go to the server log.
 
