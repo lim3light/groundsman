@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     )
     OPENROUTER_MODEL: str = "z-ai/glm-5.3:free"
     OPENROUTER_VISION_MODEL: str = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"
-    OPENROUTER_BACKUP_MODEL: str = "nvidia/nemotron-3.5-super-vl:free"  # used after a 429; must accept images
+    OPENROUTER_BACKUP_MODEL: str = "nvidia/nemotron-3.5-super-vl:free"  # used after a 404/429/502/503; must accept images
     OPENROUTER_BASE_URL: str = "https://openrouter.ai/api/v1"
     OPENROUTER_TIMEOUT: int = 120  # seconds
     OPENROUTER_MAX_ATTEMPTS: int = 3

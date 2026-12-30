@@ -80,7 +80,7 @@ volumes:
 | `OPENROUTER_API_KEY` | ✅ | — | Fallback key; guild keys override per-request |
 | `OPENROUTER_MODEL` | | `z-ai/glm-5.3:free` | Any OpenRouter model string |
 | `OPENROUTER_VISION_MODEL` | | `qwen/qwen-2-vl-7b-instruct:free` | Used instead of `OPENROUTER_MODEL` when analyzing avatar/banner images |
-| `OPENROUTER_BACKUP_MODEL` | | `nvidia/nemotron-3.5-super-vl:free` | Used for the remaining attempts after a 429; must accept images |
+| `OPENROUTER_BACKUP_MODEL` | | `nvidia/nemotron-3.5-super-vl:free` | Used for the remaining attempts after a 404, 429, 502 or 503; must accept images |
 | `OPENROUTER_TIMEOUT` | | `30` | Seconds |
 | `GUILD_ID` | | — | Set for instant guild-scoped slash command sync during dev |
 | `OWNER_ID` | | — | Discord user ID for owner-only commands |

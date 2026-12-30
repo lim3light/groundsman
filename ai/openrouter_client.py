@@ -260,14 +260,8 @@ def _parse_and_validate(raw: str) -> LLMAnalysis:
     )
 
 
-def _error_detail(response: httpx.Response) -> str:
-    """OpenRouter's own error text, preferring the upstream provider's message."""
-    try:
-        error = response.json()["error"]
-        detail = (error.get("metadata") or {}).get("raw") or error["message"]
-    except (ValueError, KeyError, TypeError, AttributeError):
-        detail = response.text
-    return str(detail)[:300]
+# Rate limited, model missing, or provider down: another model may still work
+_BACKUP_STATUSES = {404, 429, 502, 503}
 
 
 class OpenRouterClient:
@@ -310,7 +304,7 @@ class OpenRouterClient:
         """
         Send verification answers to the LLM and return a structured analysis.
         Retries transient/parse failures (rotating keys), switching to
-        the backup model after a 429; fails fast on
+        the backup model after a 404/429/502/503; fails fast on
         timeout/connection errors. Raises RuntimeError when exhausted.
         When image_urls are provided, uses the vision model with multimodal content.
         `model`/`vision_model`/`backup_model` override the env defaults (per-guild config).
@@ -366,7 +360,7 @@ class OpenRouterClient:
         }
 
         last_error: str = "unknown error"
-        rate_limited = False
+        model_unavailable = False
         backup_model = backup_model or settings.OPENROUTER_BACKUP_MODEL
         max_attempts = settings.OPENROUTER_MAX_ATTEMPTS
 
@@ -394,11 +388,11 @@ class OpenRouterClient:
                 log.error("OpenRouter request error: %s", exc)
                 raise RuntimeError("Could not reach AI service. Please use manual review.")
 
-            rate_limited = response.status_code == 429
-            if rate_limited:
-                last_error = f"{payload['model']}: {_error_detail(response)}"
-                log.warning("Rate limited on model=%s key=%s (attempt %d/%d), next model=%s: %s",
-                            payload["model"], key_label, attempt, max_attempts,
+            model_unavailable = response.status_code in _BACKUP_STATUSES
+            if model_unavailable:
+                last_error = f"{response.status_code} from {payload['model']}: {response.text[:500]}"
+                log.warning("OpenRouter %d on model=%s key=%s (attempt %d/%d), next model=%s: %s",
+                            response.status_code, payload["model"], key_label, attempt, max_attempts,
                             backup_model, response.text[:500])
                 # Free models share one provider pool, so another key alone rarely helps
                 payload["model"] = backup_model
@@ -407,8 +401,10 @@ class OpenRouterClient:
             try:
                 response.raise_for_status()
             except httpx.HTTPStatusError as exc:
-                log.error("OpenRouter HTTP error: %s", exc.response.text)
-                raise RuntimeError(f"`{payload['model']}: {_error_detail(exc.response)}`")
+                log.error("OpenRouter HTTP error: status=%d model=%s key=%s: %s",
+                          exc.response.status_code, payload["model"], key_label, exc.response.text)
+                # Shown in Discord: keep provider details in the log only
+                raise RuntimeError("AI service is unavailable right now.")
 
             data = response.json()
             if "choices" not in data:
@@ -437,8 +433,8 @@ class OpenRouterClient:
             return analysis
 
         log.error("OpenRouter exhausted %d attempts: %s", max_attempts, last_error)
-        if rate_limited:
-            raise RuntimeError(f"`{last_error}`")
+        if model_unavailable:
+            raise RuntimeError("AI service is unavailable right now.")
         raise RuntimeError("AI returned an unreadable response. Please use manual review.")
 
 

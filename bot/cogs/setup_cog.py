@@ -573,7 +573,7 @@ class SetupCog(commands.Cog, name="Setup"):
     @app_commands.describe(
         text_model="Model used for text-only analysis (e.g. z-ai/glm-5.3:free)",
         vision_model="Model used when avatar/banner images are analyzed",
-        backup_model="Model used when the main one is rate limited. Pick one that accepts images",
+        backup_model="Model used when the main one is rate limited or down. Pick one that accepts images",
         reset="If True, clears all overrides and reverts to the bot default models",
     )
     async def configure_ai_models(

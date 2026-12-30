@@ -1,6 +1,6 @@
 import asyncio
 import json
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import httpx
 import pytest
@@ -89,14 +89,25 @@ OVERLOADED = (429, {"error": {"message": "Provider returned error",
                               "metadata": {"raw": "temporarily rate-limited upstream"}}})
 
 
-def test_rate_limit_switches_to_backup_model(monkeypatch):
-    client, models = _client_returning(
-        monkeypatch, OVERLOADED, (200, {"choices": [{"message": {"content": _raw()}}]}))
+@pytest.mark.parametrize("status", [404, 429, 502, 503])
+def test_unavailable_model_switches_to_backup_for_that_call_only(monkeypatch, status):
+    ok = (200, {"choices": [{"message": {"content": _raw()}}]})
+    client, models = _client_returning(monkeypatch, (status, {"error": {"message": "down"}}), ok, ok)
 
-    analysis = asyncio.run(client.analyze_verification(VerificationType.FAN, [], model="primary"))
+    for _ in range(2):
+        analysis = asyncio.run(client.analyze_verification(VerificationType.FAN, [], model="primary"))
+        assert analysis.recommendation == "reject"
 
-    assert analysis.recommendation == "reject"
-    assert models == ["primary", settings.OPENROUTER_BACKUP_MODEL]
+    assert models == ["primary", settings.OPENROUTER_BACKUP_MODEL, "primary"]
+
+
+def test_dead_key_error_does_not_switch_model(monkeypatch):
+    client, models = _client_returning(monkeypatch, (401, {"error": {"message": "User not found."}}))
+
+    with pytest.raises(RuntimeError):
+        asyncio.run(client.analyze_verification(VerificationType.FAN, [], model="primary"))
+
+    assert models == ["primary"]
 
 
 def test_guild_backup_model_overrides_default(monkeypatch):
@@ -109,15 +120,17 @@ def test_guild_backup_model_overrides_default(monkeypatch):
     assert models == ["primary", "guild/backup"]
 
 
-def test_exhausted_rate_limit_shows_actual_error(monkeypatch):
-    client, _ = _client_returning(monkeypatch, *[OVERLOADED] * settings.OPENROUTER_MAX_ATTEMPTS)
+@pytest.mark.parametrize("responses, detail", [
+    ([OVERLOADED] * settings.OPENROUTER_MAX_ATTEMPTS, "temporarily rate-limited upstream"),
+    ([(404, {"detail": "Function id abc in account xyz is not found"})] * settings.OPENROUTER_MAX_ATTEMPTS, "Function id abc"),
+])
+def test_provider_error_is_logged_but_not_shown_in_discord(monkeypatch, responses, detail):
+    client, _ = _client_returning(monkeypatch, *responses)
+    log = MagicMock()
+    monkeypatch.setattr("ai.openrouter_client.log", log)
 
-    with pytest.raises(RuntimeError, match="temporarily rate-limited upstream"):
+    with pytest.raises(RuntimeError) as exc:
         asyncio.run(client.analyze_verification(VerificationType.FAN, [], model="primary"))
 
-
-def test_http_error_shows_actual_error(monkeypatch):
-    client, _ = _client_returning(monkeypatch, (401, {"error": {"message": "User not found.", "code": 401}}))
-
-    with pytest.raises(RuntimeError, match="primary: User not found."):
-        asyncio.run(client.analyze_verification(VerificationType.FAN, [], model="primary"))
+    assert detail in str(log.error.call_args)
+    assert detail not in str(exc.value) and "primary" not in str(exc.value)
